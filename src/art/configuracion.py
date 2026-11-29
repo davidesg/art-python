@@ -521,6 +521,20 @@ class ConjuntoCandidatos:
         return fij is not None and all(fij is not c for c in self.empatados)
 
 
+#: BUG-0270. Un episodio de E extremos contiguos, con d diferencias, se escribe
+#: con E − d + 1 escalones en el nivel. Con d = 2 y un extremo aislado, sin
+#: vecinos activos, esa cuenta da cero: no hay configuración de escalones.
+SIN_CANDIDATOS = (
+    "**Ninguna configuración de escalones en el nivel corresponde a este "
+    "episodio.** Con d diferencias regulares, un episodio de E residuos "
+    "contiguos se escribe con E − d + 1 escalones; aquí el modelo lleva "
+    "d = 2 y el extremo está aislado, sin vecinos activos, así que la cuenta "
+    "da cero. No es un fallo de estimación: no hay nada que estimar. Antes de "
+    "intervenir, revisa si d = 2 es la diferenciación que quieres para esta "
+    "serie; si lo es, la forma la tienes que dar tú (Llamada 3, con `form` y "
+    "`n_omega`).")
+
+
 def arranques_candidatos(z: Sequence[float], extremos_idx: Sequence[int],
                          d: int = 0,
                          umbral_activo: float = UMBRAL_ACTIVO,
@@ -617,7 +631,9 @@ def evalua_configuraciones(model_base, candidatos: Sequence[tuple[int, int]],
     from art.escalera import hereda_del_base
     _ats = [at for at, _n in candidatos]
     _centro = (min(_ats) + max(_ats)) // 2 + desfase if _ats else None
-    _radio = (max(_ats) - min(_ats)) + max((n for _a, n in candidatos), default=1)
+    # BUG-0270: sin candidatos (d=2 y un extremo aislado) no hay radio que medir.
+    _radio = ((max(_ats) - min(_ats)) if _ats else 0) \
+        + max((n for _a, n in candidatos), default=1)
     base_itvs, retiradas = hereda_del_base(model_base, at_estudiado=_centro,
                                            ventana=max(1, int(_radio)))
 
@@ -702,6 +718,13 @@ def describe_configuraciones(conj: "ConjuntoCandidatos",
     emp = conj.empatados
     L = ["### Configuraciones del incidente que el dato admite", ""]
 
+    if not conj.candidatos:
+        # BUG-0270. No es que fallara la estimación: no hay NADA que estimar.
+        return Description(
+            summary="### Configuraciones del incidente\n\n" + SIN_CANDIDATOS,
+            figure_b64=None, recommendation="Revisa el orden de diferenciación "
+            "y el episodio detectado.",
+            data=dict(identificado=False, candidatos=[], sin_candidatos=True))
     if not conj.vivos:
         return Description(
             summary="### Configuraciones del incidente\n\nNinguna estimable.",

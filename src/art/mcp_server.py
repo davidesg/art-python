@@ -10458,8 +10458,11 @@ def guided_intervention(inp_path: str,
                       '                    output_path="<...>.inp")',
                       "```"]
             else:
-                L += ["Ninguna configuración llegó a estimarse. Mira los "
-                      "errores de la tabla."]
+                L += (["No hay configuración de escalones para este episodio "
+                       "(arriba se dice por qué); la herramienta no propone "
+                       "forma (BUG-0270)."] if not conj.candidatos else
+                      ["Ninguna configuración llegó a estimarse. Mira los "
+                       "errores de la tabla."])
 
             from art.describe import Description
             # LA FIGURA DE ESTA LLAMADA — BUG-0138.
