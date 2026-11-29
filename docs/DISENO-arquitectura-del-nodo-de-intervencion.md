@@ -237,3 +237,33 @@ abajo y la superficie miente sobre ella** — aquí no por falta de puerta, sino
 porque un dato que la capa de abajo sabe (el orden, el final del episodio, la
 escala, la no-comparabilidad de dos formas) no llegaba arriba. Merece nombre
 propio en la próxima revisión.
+
+## El cierre del nodo: qué intervenciones se quedan (29-nov-2026)
+
+El nodo decidía bien SI intervenir (la calibración de la Llamada 1) y CON QUÉ
+FORMA (configuraciones, escalera, Treadway, ganancia), y cerraba con la
+significación. Faltaba la regla con la que la escuela decide qué términos se
+quedan en el modelo final, la misma en las tesis que dirigió Treadway:
+
+- un término se mantiene si tiene **explicación extramuestral**, o si es
+  **influyente**;
+- la influencia se mide sobre el modelo ya adecuado: se quita el término, se
+  reestima, y se mira si cambia un contraste de raíz unitaria (Shin-Fuller,
+  DCD) o si algún otro parámetro se mueve más de una desviación típica
+  (criterio que las tesis llaman arbitrario y aplican con flexibilidad);
+  primero una por una, luego en bloque;
+- lo que no es ni lo uno ni lo otro es candidato a retirarse aunque sea
+  significativo, y reducir σ̂ₐ no lo justifica.
+
+Es un añadido al final del flujo y no cambia nada de lo anterior:
+
+- `art.influencia` hace la medida (reestima copias en memoria; no escribe);
+- `test_interventions(influencia=True)` la presenta con la tabla final (fecha,
+  tipo, ω̂, ĝ, fuente, influyente, lectura) y los extremos sin intervenir;
+- la Llamada 3 escribe en el nodo `intervenciones` del guion la fuente que el
+  analista dio en la Llamada 2 (`extramuestral`, `at`, `tipo`).
+
+La relación con la calibración de la Llamada 1: aquella pregunta ANTES de
+intervenir si el anómalo distorsiona la identificación; ésta pregunta DESPUÉS,
+con el modelo hecho, si el término cambia lo que el modelo dice.
+

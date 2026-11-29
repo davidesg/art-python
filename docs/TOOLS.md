@@ -2373,6 +2373,9 @@ guion_next        : description of the next version to try
 | `inp_path` | string | yes | — |
 | `alpha` | number | no | `0.05` |
 | `ganancia_neta` | array | no | `[]` |
+| `influencia` | boolean | no | `False` |
+| `grupos` | array | no | `[]` |
+| `guion_path` | string | no | `` |
 
 **Instrumento suelto del nodo de intervención.** La secuencia completa
 —¿hay que intervenir? → ¿qué forma admite el dato? → construir y
@@ -2422,6 +2425,22 @@ inp_path      : path to a fitted .inp or .pre file
 alpha         : significance level for classification (default 0.05)
 ganancia_neta : índices 0-based de dos o más intervenciones del MISMO
                 suceso, para contrastar su ganancia neta. Vacío = no se hace.
+influencia    : True añade el ANÁLISIS DE INFLUENCIA y la tabla final de
+                intervenciones. Es lo que decide qué intervenciones SE
+                QUEDAN, y la significación no lo decide: en la escuela un
+                término se mantiene si tiene explicación extramuestral o
+                si es influyente. Cada intervención se quita, el modelo se
+                reestima en memoria y se mira (a) si cambia un contraste
+                de raíz unitaria (Shin-Fuller, DCD) y (b) si algún otro
+                parámetro cambia más de una desviación típica. Una por
+                una, y en bloque las de fechas contiguas. Úsalo al CERRAR
+                el nodo, sobre un modelo ya adecuado. No toca ficheros.
+grupos        : con `influencia`, grupos adicionales de índices 0-based a
+                evaluar en bloque (pares, tríos): `[[0, 2]]`.
+guion_path    : con `influencia`, el guion del que leer la explicación
+                extramuestral de cada intervención (la que se dio en la
+                Llamada 2 de `guided_intervention`). Por defecto, el de la
+                carpeta del modelo.
 
 ---
 

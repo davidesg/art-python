@@ -427,6 +427,12 @@ LOS NODOS — los mismos que en guiado, en el mismo orden, UNO POR VEZ:
                     diferencias es un escalón en el nivel, no un impulso).
                     Puedes apartarte de su propuesta con tu razón escrita en
                     el guion, nunca sin haberla pedido (BUG-0264).
+                    Al cerrar, con el modelo ya adecuado:
+                    test_interventions(..., influencia=True). Una intervención
+                    SE QUEDA si es influyente o si el USUARIO aportó el suceso;
+                    tu conocimiento general no es información extramuestral
+                    (no lo pongas en `evento_fuente`). Las que no sean ni lo
+                    uno ni lo otro, retíralas y dilo en el guion.
   8. ordenes        guided_identification(..., pre_path=<último .pre>)
   9. contrastes     formal_tests(...), SÓLO con la diagnosis limpia.
  10. reformulación  si un contraste manda cambiar algo, vuelve al nodo que
@@ -725,6 +731,18 @@ ETAPA 3 — DIAGNOSIS E INTERVENCIONES
   → Si prefieres el paso a paso clásico: suggest_intervention_form una a una
     (con n_omega para una FLT de varios ω) → MUESTRA la diagnosis actualizada.
   → Cuando el modelo parezca limpio: test_interventions.
+
+  ⚠ QUÉ INTERVENCIONES SE QUEDAN. La significación de un ω NO lo decide. La
+    regla de la escuela: un término de intervención se mantiene si (1) tiene
+    explicación extramuestral —un suceso conocido, con su fuente— o (2) es
+    INFLUYENTE: al quitarlo cambia un contraste de raíz unitaria, o algún otro
+    parámetro se mueve más de una desviación típica. Lo que no es ni lo uno ni
+    lo otro es candidato a retirarse aunque sea significativo, y que reduzca
+    σ̂ₐ no lo justifica. Al CERRAR el nodo, sobre el modelo ya adecuado:
+        test_interventions(inp, influencia=True)
+    da la influencia de cada una y la tabla final con su razón. La explicación
+    que el analista dé en la Llamada 2 (`evento_fuente`) queda en el guion y
+    sale en esa tabla. No quita nada: decide el analista.
 
 RAMPA — INSTRUMENTO DE USUARIO AVANZADO (BUG-0182). Una rampa en el nivel
 es un escalón pasado por 1/(1−B): ganancia infinita, tendencia determinista
@@ -5131,9 +5149,41 @@ def intervention_analysis(inp_path: str, threshold: float = _Z_USER) -> list:
 # Tool: intervention significance testing (Phase 4b)
 # ---------------------------------------------------------------------------
 
+def _justificaciones_extramuestrales(model, guion_path: str) -> dict:
+    """índice de intervención -> fuente extramuestral, leída del guion.
+
+    Las escribe la Llamada 3 de `guided_intervention` en el nodo
+    `intervenciones` (con `at`, la observación 0-based). Se casa por fecha.
+    """
+    out: dict = {}
+    try:
+        from art.guion import load_guion
+        gp = os.path.expanduser(guion_path or "")
+        if not gp or not os.path.exists(gp):
+            return out
+        por_at = {}
+        for e in load_guion(gp).entries:
+            nd = e.node or {}
+            if e.is_node and nd.get("nodo") == "intervenciones" \
+                    and nd.get("extramuestral") and nd.get("at") is not None:
+                por_at[int(nd["at"])] = nd["extramuestral"]
+        for i, it in enumerate(model.interventions or []):
+            ex = por_at.get(int(getattr(it, "at", -1)))
+            if ex and ex.get("fuente"):
+                out[i] = (ex["fuente"]
+                          + (f" ({ex['aportada_por']})"
+                             if ex.get("aportada_por") else ""))
+    except Exception as e:
+        _warn("justificaciones extramuestrales del guion", e)
+    return out
+
+
 @mcp.tool()
 def test_interventions(inp_path: str, alpha: float = 0.05,
-                      ganancia_neta: list = []) -> list:
+                      ganancia_neta: list = [],
+                      influencia: bool = False,
+                      grupos: list = [],
+                      guion_path: str = "") -> list:
     """
     
     **Instrumento suelto del nodo de intervención.** La secuencia completa
@@ -5184,6 +5234,22 @@ def test_interventions(inp_path: str, alpha: float = 0.05,
     alpha         : significance level for classification (default 0.05)
     ganancia_neta : índices 0-based de dos o más intervenciones del MISMO
                     suceso, para contrastar su ganancia neta. Vacío = no se hace.
+    influencia    : True añade el ANÁLISIS DE INFLUENCIA y la tabla final de
+                    intervenciones. Es lo que decide qué intervenciones SE
+                    QUEDAN, y la significación no lo decide: en la escuela un
+                    término se mantiene si tiene explicación extramuestral o
+                    si es influyente. Cada intervención se quita, el modelo se
+                    reestima en memoria y se mira (a) si cambia un contraste
+                    de raíz unitaria (Shin-Fuller, DCD) y (b) si algún otro
+                    parámetro cambia más de una desviación típica. Una por
+                    una, y en bloque las de fechas contiguas. Úsalo al CERRAR
+                    el nodo, sobre un modelo ya adecuado. No toca ficheros.
+    grupos        : con `influencia`, grupos adicionales de índices 0-based a
+                    evaluar en bloque (pares, tríos): `[[0, 2]]`.
+    guion_path    : con `influencia`, el guion del que leer la explicación
+                    extramuestral de cada intervención (la que se dio en la
+                    Llamada 2 de `guided_intervention`). Por defecto, el de la
+                    carpeta del modelo.
     """
     try:
         from mcp.types import TextContent
@@ -5327,6 +5393,42 @@ def test_interventions(inp_path: str, alpha: float = 0.05,
             + convenio
             + treadway
         )
+
+        # EL ANÁLISIS DE INFLUENCIA Y LA TABLA FINAL. Va detrás de todo lo
+        # demás y sólo a petición: es el cierre del nodo, se hace sobre un
+        # modelo ya adecuado y cuesta una reestimación por intervención.
+        if influencia:
+            try:
+                from art.influencia import analiza_influencia, describe_influencia
+                from art.interventions import escala_omega
+                from art.diagnosis import diagnose
+                an = analiza_influencia(
+                    m, grupos=[list(map(int, g)) for g in (grupos or [])])
+                gp = guion_path or _derive_guion_path(inp_path, m)
+                just = _justificaciones_extramuestrales(m, gp)
+                # los extremos que el modelo deja sin intervenir (≥ 2σ, como
+                # en las tablas de la escuela)
+                sin_tratar = []
+                dg = None
+                try:
+                    dg = diagnose(m, z_threshold=2.0)
+                    for obs, zz in (dg.extreme or [])[:12]:
+                        sin_tratar.append(
+                            (dg.extreme_dates.get(int(obs), f"obs {obs}"), zz))
+                except Exception as _de:
+                    _warn("extremos sin intervenir", _de)
+                text += ("\n\n---\n\n"
+                         + describe_influencia(an, justificadas=just,
+                                               tests=results,
+                                               escala=escala_omega(m),
+                                               no_tratados=sin_tratar))
+                if dg is not None and not dg.white_noise:
+                    text += ("\n\n⚠ *El modelo no deja ruido blanco (la Q "
+                             "rechaza). La influencia se lee sobre un modelo "
+                             "adecuado: termina antes la identificación.*")
+            except Exception as _inf:
+                text += (f"\n\n⚠ *No se pudo hacer el análisis de influencia: "
+                         f"{type(_inf).__name__}: {_inf}*")
         return [TextContent(type="text", text=text)]
 
     except Exception:
@@ -7313,7 +7415,8 @@ def _nodo_dominio_guiado(guion_path: str, dom: str, declarado: bool,
 def _record_node_to_guion(guion_path: str, nodo: str, decidido: str,
                           razon: str, evidencia: str = "",
                           alternativas: str = "",
-                          decidido_por: str = "analista+LLM") -> str:
+                          decidido_por: str = "analista+LLM",
+                          extra: "dict | None" = None) -> str:
     """Escribe un NODO de decisión en el guion. Versión interna de `guion_node`.
 
     Existe para que una herramienta que TOMA una decisión pueda dejarla escrita
@@ -7342,7 +7445,7 @@ def _record_node_to_guion(guion_path: str, nodo: str, decidido: str,
         parent=infer_parent(g), kind="node",
         instrumento=_version_instr(),
         node={"nodo": nodo, "decidido": decidido, "evidencia": evidencia,
-              "alternativas": alternativas},
+              "alternativas": alternativas, **(extra or {})},
         decided_by=decidido_por,
     ))
     save_guion(g, gp)
@@ -9881,6 +9984,12 @@ def _orden_y_anomalos(m, cal0, ordenes: "dict[str, int]") -> "tuple[list, list]"
 #: (form="auto"). A Call 3 outside them says so before estimating.
 _FORMA_DE_ART: set = set()
 
+#: Lo extramuestral que el analista aportó en la Llamada 2, por (modelo, fecha).
+#: La Llamada 3 lo escribe en el nodo `intervenciones` del guion: es la RAZÓN
+#: por la que la intervención se queda (la regla de permanencia de la escuela:
+#: explicación extramuestral, o influencia), y antes se perdía al construir.
+_EXTRAMUESTRAL: dict = {}
+
 
 def _clave_forma(inp_path: str, date: str) -> tuple:
     """The model (its path without extension: the .inp and its .pre are one)
@@ -10192,6 +10301,10 @@ def guided_intervention(inp_path: str,
                                          aportada_por=aportada_por.strip())
             except ValueError as ve:
                 return _err(str(ve))
+            if info.fuente:
+                _EXTRAMUESTRAL[_clave_forma(inp_path, date)] = {
+                    "fuente": info.fuente, "naturaleza": info.naturaleza,
+                    "desde": info.desde, "aportada_por": info.aportada_por}
             cands = arranques_candidatos(z, [o - 1 for o, _ in ep.extremos],
                                          d=d_reg, umbral_activo=umbral_activo)
             conj = evalua_configuraciones(
@@ -11046,7 +11159,10 @@ def suggest_intervention_form(inp_path: str, output_path: str,
         # modelo estimado y no la DECISIÓN de forma que lo precede — y esa
         # decisión, con sus alternativas descartadas y la razón de cada
         # descarte, es lo que hace que el recorrido se pueda discutir después.
-        if escalera_alt:
+        # La explicación extramuestral que el analista dio en la Llamada 2: va
+        # al nodo, con la fecha, para que quede como razón de permanencia.
+        _extram = _EXTRAMUESTRAL.get(_clave_forma(inp_path, date))
+        if escalera_alt or _extram:
             try:
                 gp_nodo = guion_path or _derive_guion_path(output_path, m_fit)
                 _record_node_to_guion(
@@ -11057,15 +11173,20 @@ def suggest_intervention_form(inp_path: str, output_path: str,
                     razon=(guion_rationale or
                            ("; ".join(esc.razones_para_subir)
                             if escalera_alt and esc.razones_para_subir
+                            else "explicada por información extramuestral: "
+                                 + _extram["fuente"]
+                            if _extram and not escalera_alt
                             else "la lectura simple se sostiene: absorbe su "
                                  "fecha, no deja vecino y el modelo es adecuado")),
                     evidencia=" · ".join(
                         f"{p.nivel} AIC {p.aic:.2f}" for p in esc.peldanos
                         if p.estimado) if escalera_alt else "",
-                    alternativas=escalera_alt,
-                    decidido_por="analista+LLM")
-            except Exception:
-                pass
+                    alternativas=escalera_alt or "",
+                    decidido_por="analista+LLM",
+                    extra=({"extramuestral": dict(_extram), "at": int(at_0),
+                            "tipo": str(form)} if _extram else None))
+            except Exception as _ne:
+                _warn("nodo de intervenciones en el guion", _ne)
         # PERSISTIR ANTES DE REGISTRAR, y el orden no es cosmético: la
         # comprobación de la terna dentro de `_record_to_guion` (BUG-0092) mira
         # si el `.pre` y el `.out` EXISTEN en ese momento. Registrando primero,

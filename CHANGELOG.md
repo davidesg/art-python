@@ -6,6 +6,22 @@ the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 
 ## art-tseries — unreleased
 
+**Which interventions stay: the influence analysis and the reason of each one.**
+art closed the intervention node on significance (t, Wald, Treadway). In the
+school a term of intervention stays if it has an extra-sample explanation or
+if it is influential, and significance does not decide it.
+`test_interventions(..., influencia=True)` removes each intervention (and, as
+a block, those at contiguous dates; pairs and triples with `grupos`),
+re-estimates in memory and reports whether a unit-root test (Shin-Fuller, DCD)
+changes and whether another parameter moves by more than one standard
+deviation; then the final table: date, type, ω̂, ĝ, the extra-sample source,
+influential or not, and what follows, plus the extremes left without an
+intervention. The source the analyst gives at Call 2 of `guided_intervention`
+(`evento_fuente`) is now written in the guion's `intervenciones` node, where
+that table reads it. Nothing is removed and no file is touched: the analyst
+decides. In the autonomous lane the rule is stated: an intervention stays if
+it is influential or the user supplied the event. New module `art.influencia`.
+
 **The ladder does not recommend the scalar rung that fails Treadway
 (BUG-0268).** With no rung holding (a model short of ARMA structure that has
 nothing to do with the event), the ladder fell back on the reading of the
