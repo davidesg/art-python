@@ -6,6 +6,17 @@ the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 
 ## art-tseries — unreleased
 
+**The ladder does not recommend the scalar rung that fails Treadway
+(BUG-0268).** With no rung holding (a model short of ARMA structure that has
+nothing to do with the event), the ladder fell back on the reading of the
+residual's signature even when that rung left an anomalous neighbour, the
+other scalar rung did not, and the gain test of rung 2 said transitory: a
+one-year fall came out as a PERMANENT step. In that fallback the rung that
+passes Treadway is now preferred, unless rung 2's gain test contradicts it,
+and the output says why. And extra-sample information no longer fixes a
+configuration by the date alone: within the declared date, the declared nature
+(transitory / permanent) chooses, and a fixed configuration out of the AIC band
+is said.
 **The linear trend the engine has, offered (BUG-0266).** fue has a
 deterministic linear trend and art wrote, drew and recorded it, but no tool
 offered it: the analyst used a ramp at the first observation or edited the

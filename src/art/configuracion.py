@@ -490,8 +490,35 @@ class ConjuntoCandidatos:
         obj = normaliza_fecha(self.info.desde)
         if obj is None:
             return None
-        return next((c for c in self.vivos
-                     if normaliza_fecha(c.fecha) == obj), None)
+        en_fecha = [c for c in self.vivos if normaliza_fecha(c.fecha) == obj]
+        if not en_fecha:
+            return None
+        # BUG-0268. La fecha fija el ARRANQUE, no la longitud: en esa fecha hay
+        # una configuración por cada número de escalones (`1739×1`, `1739×2`…),
+        # y se tomaba la primera, la de un solo escalón, dijera lo que dijera
+        # el analista de la naturaleza. Declarado TRANSITORIO, un escalón solo
+        # es justo lo contrario —un desplazamiento permanente—, y con un solo ω
+        # tampoco hay vuelta que contrastar (BUG-0157). La naturaleza elige
+        # dentro de la fecha: la más corta cuya lectura de ganancia coincide
+        # con lo declarado. Si ninguna coincide, queda la primera, y la
+        # discrepancia la dice `concuerda_con_lo_extramuestral`.
+        nat = self.info.naturaleza
+        if nat == "transitorio":
+            acordes = [c for c in en_fecha
+                       if c.puede_expresar_una_vuelta and c.transitorio is True]
+        elif nat == "permanente":
+            acordes = [c for c in en_fecha if c.transitorio is False]
+        else:
+            acordes = []
+        return (acordes or en_fecha)[0]
+
+    @property
+    def lo_fijado_esta_fuera_de_banda(self) -> bool:
+        """La configuración que fija lo extramuestral no está entre las que el
+        dato deja empatadas (BUG-0268): se fija igual —la información de fuera
+        manda sobre un AIC que no identifica—, pero se dice."""
+        fij = self.fijado_por_lo_extramuestral
+        return fij is not None and all(fij is not c for c in self.empatados)
 
 
 def arranques_candidatos(z: Sequence[float], extremos_idx: Sequence[int],
@@ -766,8 +793,19 @@ def describe_configuraciones(conj: "ConjuntoCandidatos",
                  + (f"\n\n> {conj.info.fuente}" if conj.info.fuente else ""))
         fij = conj.fijado_por_lo_extramuestral
         if fij is not None:
+            _nat = (f" (en esa fecha, la más corta que es "
+                    f"**{conj.info.naturaleza}**, como se declaró)"
+                    if conj.info.naturaleza in ("transitorio", "permanente")
+                    and fij.transitorio == (conj.info.naturaleza == "transitorio")
+                    else "")
             L.append(f"\nLa fecha declarada fija la configuración en "
-                     f"**{fij.etiqueta}**.")
+                     f"**{fij.etiqueta}**{_nat}."
+                     + (f" Está fuera de la banda de AIC del dato "
+                        f"(Δ = {fij.aic - conj.mejor.aic:.2f} frente a "
+                        f"`{conj.mejor.etiqueta}`): la fija lo que se sabe del "
+                        f"suceso, no el ajuste."
+                        if conj.lo_fijado_esta_fuera_de_banda
+                        and conj.mejor is not None else ""))
         elif conj.info.desde:
             # BUG-0171: decir CUÁLES hay. «No coincide» a secas sugiere que el
             # analista se equivocó, y la mitad de las veces la fecha que escribió
