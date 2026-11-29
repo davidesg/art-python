@@ -1893,6 +1893,10 @@ def export_guion_html(guion: Guion) -> str:
                            else " — tomada" if e.coincide else "") + "</p>")
                 if e.rationale:
                     lines.append(f"<p><b>Razón:</b> {e.rationale}</p>")
+                # BUG-0269: la figura que se miró para decidir el nodo.
+                for _f in (nd.get("figuras")
+                           or ([e.figure_path] if e.figure_path else [])):
+                    lines.append(f"<img src='{_f}' alt='{nd.get('nodo', 'nodo')}'>")
                 lines.append("</details>")
                 continue
             aic_s = f"{s.aic:.2f}" if s.aic is not None else "—"

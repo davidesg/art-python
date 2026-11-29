@@ -1,0 +1,99 @@
+************************************************
+* Input file for program FUE                   *
+* DOCTYPE ATSW-interface SYSTEM                *
+************************************************
+
+** Frequency of time series: either 1(A), 4(Q) or 12(M):
+ 1
+** Number of observations and starting date of time series:
+ 67  1 1730 REL_NE_MAD
+** Number of deterministic variables (including seasonal components):
+ 0
+**Number and orders of regular AR operators:
+ 0
+** Number and orders of annual AR operators:
+ 0
+** Number and orders of regular MA operators:
+ 0
+** Number and orders of anual MA operators:
+ 0
+** Number and frequencies of regular AR(2) operators with fixed frequency:
+ 0
+** Number and frequencies of regular MA(2) operators with fixed frequency:
+ 0
+** Mean parameter (mu):
+0
+** Box-Cox lambda, regular differences and complete annual differences:
+1.00 0 0
+** Individual factors of the annual difference (from freq 0.0): 
+ 0
+** ACF/PACF bands (0 Automatic) and reescaling factor: 
+ 0 100.00
+** Time series (stochastic and non-standard deterministic variables): 
+7.983247422680413 
+8.271446862996159 
+8.290322580645162 
+8.601583113456465 
+7.771739130434783 
+6.791938997821351 
+7.76595744680851 
+8.282208588957054 
+7.258241758241758 
+8.686493184634449 
+8.070388349514563 
+8.160377358490566 
+8.565426170468188 
+8.729619565217392 
+8.616010854816825 
+8.694181326116373 
+9.242002781641167 
+9.434907010014305 
+8.804627249357328 
+9.323979591836734 
+9.097051597051596 
+7.891077636152955 
+8.005882352941176 
+6.708595387840671 
+5.672645739910314 
+6.2839248434238 
+8.20659062103929 
+7.309644670050762 
+7.377049180327869 
+7.651515151515151 
+7.6875 
+6.779359430604982 
+6.728754365541326 
+6.255434782608695 
+5.925542916235781 
+5.946356275303644 
+6.330897703549061 
+6.198347107438017 
+6.244979919678715 
+6.581067472306144 
+6.87125748502994 
+6.780185758513931 
+7.272727272727272 
+6.619289340101523 
+6.310444874274661 
+6.253791708796764 
+6.41304347826087 
+5.958417849898581 
+5.990615224191866 
+7.130566801619433 
+6.038353601496725 
+6.433150183150183 
+6.376744186046512 
+6.315042573320719 
+6.842870999030068 
+7.5763182238667905 
+8.190819081908192 
+6.659464131374244 
+5.5630821337849286 
+6.134316134316134 
+5.858585858585859 
+5.966003316749585 
+5.687121866897147 
+5.59375 
+5.252486610558531 
+5.0146092037983925 
+5.28132033008252 

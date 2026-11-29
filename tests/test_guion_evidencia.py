@@ -188,16 +188,19 @@ def test_una_version_que_no_existe_lista_las_que_hay(caso):
     assert "❌" in t and "Hay: v" in t
 
 
-def test_un_nodo_de_decision_no_tiene_evidencia(caso):
-    """Y se dice a dónde ir a por su contenido."""
+def test_un_nodo_de_decision_da_su_evidencia(caso):
+    """BUG-0269: un nodo no tiene ecuación ni diagnosis, pero sí lo decidido
+    y su razón; y si no pasó por el carril guiado, dice que no hay figura."""
     g, _ = caso
     nodo = getattr(srv.guion_node, "fn", srv.guion_node)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         nodo(g, nodo="lambda", decidido="λ=0", razon="índice de precios")
     v = load_guion(g).entries[-1].version
-    t = _txt(g, version=v, con_figura=False)
-    assert "nodo de DECISIÓN" in t
+    t = _txt(g, version=v)
+    assert "Evidencia del nodo `lambda`" in t
+    assert "índice de precios" in t
+    assert "no tiene figura guardada" in t
     assert "guion_map" in t
 
 
