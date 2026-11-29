@@ -6,6 +6,12 @@ the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 
 ## art-tseries — unreleased
 
+**With d = 2 and an isolated extreme the tools say there is no step
+configuration instead of raising (BUG-0270).** `guided_intervention` (Call 2)
+and `incident_configurations` returned a Python traceback (`max() iterable
+argument is empty`) when the episode admits no configuration of level steps
+(E − d + 1 = 0). They now say why and what to check.
+
 **The ladder judges the form by the event, not by the model's adequacy
 (BUG-0268, point a).** A rung of the Ockham ladder holds if it resolves the
 event: it absorbs its date and leaves no anomalous neighbour. Q and JB belong

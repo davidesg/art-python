@@ -4,7 +4,7 @@ In-repo bug tracker for **ART (art-tseries)**.  One Markdown file per bug (`BUG-
 
 New report: `art-bug new` (or copy `TEMPLATE.md`).  Validate: `art-bug check`.  A fix commit references the id, e.g. `fix(pipeline): BUG-0001 …`.
 
-**265 report(s), 4 open.**
+**266 report(s), 4 open.**
 
 | id | status | sev | component | title | fixed in |
 |----|--------|-----|-----------|-------|----------|
@@ -268,6 +268,7 @@ New report: `art-bug new` (or copy `TEMPLATE.md`).  Validate: `art-bug check`.  
 | [BUG-0267](BUG-0267-guided-intervention-construye-una-forma-sin-pasa.md) | fixed | high | mcp-tools | guided_intervention construye una forma sin pasar por la Llamada 2, y la diagnosis sugiere esa forma (pulse) cuando la Llamada 2 dice escalón | unreleased |
 | [BUG-0268](BUG-0268-la-escalera-recomienda-el-escal-n-1a-que-falla-t.md) | fixed | high | interventions | La escalera recomienda el escalón (1a) que falla Treadway frente al impulso que lo pasa cuando ningún peldaño es adecuado por falta de ARMA | unreleased |
 | [BUG-0269](BUG-0269-las-figuras-de-los-nodos-box-cox-serie-a-d-ident.md) | fixed | medium | mcp-tools | Las figuras de los nodos (Box-Cox, serie a d, identificación) se escriben en el temporal compartido y el guion no las referencia; ninguna herramienta vuelve a dibujar la figura de una versión del guion | unreleased |
+| [BUG-0270](BUG-0270-con-d-2-y-un-extremo-aislado-las-configuraciones-se-caen.md) | fixed | medium | interventions | Con d=2 y un extremo aislado no hay configuración de escalones, y guided_intervention (Llamada 2) e incident_configurations se caen con «max() iterable argument is empty» | unreleased |
 | [BUG-0020](BUG-0020-the-boxcox-lambda-for-IPC_ES-flipped-from-1-to-0.md) | wontfix | low | identification | art now picks lambda=0 for IPC_ES where on 2026-08-07 it picked lambda=1 — the first rung of the identification moved | — |
 | [BUG-0089](BUG-0089-la-regla-de-treadway-es-exacta-antes-del-arma-y-conservadora-despues.md) | wontfix | low | interventions | FALENCIA (no defecto): la regla de Treadway es EXACTA antes de especificar el ARMA y conservadora después — lo que resulta ser una justificación medida del orden del protocolo, «lo más obvio primero» | — |
 | [BUG-0205](BUG-0205-el-intervalo-de-prevision-sale-simetrico-en-nivel.md) | wontfix | low | mcp-tools | El intervalo al 95 % de la tabla de previsión sale simétrico en nivel en modelos en logaritmos — es la aproximación del método delta, no exp(ŷ ± 1,96 s); a 24 meses del airline, [383, 668] frente a [401, 689] | — |
