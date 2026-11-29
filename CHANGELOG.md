@@ -6,6 +6,15 @@ the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 
 ## art-tseries — unreleased
 
+**The figures of the nodes stay with the guion (BUG-0269).** The figure of a
+model was copied to `figs/`, beside the guion; the ones the analyst looks at to
+decide λ, d, the seasonal route and the orders (Box-Cox, the series at a d, the
+ACF/PACF) went only to the temporary directory, the node carried no reference,
+and `guion_evidencia` refused a node. Now `guided_identification` keeps each
+step's figure with the node it leaves pending, and `guion_evidencia` on a node
+version returns what was decided, its evidence and that figure, redrawn from
+the `.inp` (and saying so) when the file is gone. The HTML guion shows it.
+
 **The form of an intervention has one source, the ladder (BUG-0267).** The
 diagnosis named a form from the residuals (isolated extreme → pulse), the old
 adjacency rule the intervention tools had replaced with the Ockham ladder, and

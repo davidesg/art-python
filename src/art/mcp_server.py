@@ -794,6 +794,12 @@ El guion se escribe SOLO en cada estimación. No hay que pedirlo.
                                 para decidir el camino siguiente, ES ESTA — no
                                 vuelvas a estimar: cuesta llamadas y tokens, y
                                 el registro ya lo tiene todo.
+                                Con la versión de un NODO (λ, d, estacional,
+                                órdenes) devuelve lo decidido, su evidencia y
+                                LA FIGURA QUE SE MIRÓ en ese paso del guiado
+                                (Box-Cox, serie a d, ACF/PACF): si el analista
+                                pide ver otra vez una figura de la
+                                identificación, ES ESTA — no la dibujes tú.
   guion_node(...)               registra un nodo de DECISIÓN (λ, d, estacional,
                                 órdenes): lo que se decidió y por qué, antes de
                                 que exista el primer modelo.
@@ -5866,6 +5872,9 @@ def guided_identification(inp_path: str, lam: float = -1.0,
                    if bc.data.get("recommended_lambda") is not None else "",
                    f"regla de dominio `{dom}`" if index_note.startswith("\n\n> ⚠")
                    else "") if x))
+            _g(_figura_al_nodo, "lambda", [(bc.figure_b64, "")],     # BUG-0269
+               spec={"paso": "boxcox", "inp_path": os.path.abspath(
+                   os.path.expanduser(inp_path))})
             items = [TextContent(type="text", text=text)]
             if bc.figure_b64:
                 items.append(_imagen(bc.figure_b64, "guided_identification"))
@@ -5935,6 +5944,9 @@ def guided_identification(inp_path: str, lam: float = -1.0,
                    f"d={r.get('d')}: ADF p={r.get('adf_pvalue', float('nan')):.3f}, "
                    f"KPSS p={r.get('kpss_pvalue', float('nan')):.3f}"
                    for r in (urt.data.get("results") or [])))
+            _g(_figura_al_nodo, "d", [(b64, "")],                    # BUG-0269
+               spec={"paso": "serie", "lam": float(lam), "d": 0,
+                     "inp_path": os.path.abspath(os.path.expanduser(inp_path))})
             items = [TextContent(type="text", text=text)]
             if b64:
                 items.append(_imagen(b64, "guided_identification"))
@@ -6140,6 +6152,11 @@ def guided_identification(inp_path: str, lam: float = -1.0,
                evidencia=(f"F-HAC={_sd['f_stat']:.2f}, p={_sd['p_value']:.4f}"
                           if _sd.get("f_stat") is not None
                           and _sd.get("p_value") is not None else ""))
+            _g(_figura_al_nodo, "estacionalidad",                    # BUG-0269
+               [(b64, ""), (sea_fig, "_estacional")],
+               spec={"paso": "serie", "lam": float(lam), "d": int(d),
+                     "estacional": bool(sea_fig),
+                     "inp_path": os.path.abspath(os.path.expanduser(inp_path))})
             items = [TextContent(type="text", text=text)]
             if b64:
                 items.append(_imagen(b64, "guided_identification"))
@@ -6151,29 +6168,7 @@ def guided_identification(inp_path: str, lam: float = -1.0,
         # B1 with clean residuals: pre_path points to fitted model after outlier cycle
         # B2 or no-outlier B1: identify directly on transformed series
         if pre_path:
-            import fue as _fue
-            from art.describe import _resid_start as _rs
-            # BUG-0164. De este modelo sólo se toman la ESTRUCTURA, la serie y
-            # los RESIDUOS; de él salen residuos, μ y los órdenes del base,
-            # y ninguna razón t. Así que le toca
-            # `mirar`, no `estimar` — y con `estimar` rechazando el `.pre`
-            # (BUG-0159) esta puerta se quedó cerrada para el encadenado, que
-            # es el modo NORMAL de usarla.
-            _, m_pre = _mirar(pre_path)
-            res_start = _rs(m_pre)
-            # En FRACCIÓN, como toda figura de residuos: pyfug rotula ×100 %
-            # y los residuos vienen en la escala de `refactor` (BUG-0084). Y
-            # la Q con los grados de libertad del modelo del que salen: sus
-            # ARMA estimados (BUG-0190).
-            from fue.diagnostics import free_arma_count as _fac
-            _rf = float(getattr(m_pre, "refactor", None) or 1.0)
-            _res = [float(v) / _rf for v in m_pre.residuals.data]
-            res_ts = _fue.TimeSeries(
-                _res, freq=ts.freq,
-                start=res_start, name=f"Resid {ts.name or ''}"
-            )
-            ident      = describe_identification(res_ts, d=0, D=0, lam=1.0,
-                                                 npar=_fac(m_pre))
+            ident, m_pre = _identificacion_sobre_residuos(ts, pre_path)
             data_label = f"residuos de `{os.path.basename(pre_path)}`"
         else:
             # BUG-0209. Sin `pre_path` y con D=0 este nodo no sabía qué había
@@ -6380,6 +6375,12 @@ def guided_identification(inp_path: str, lam: float = -1.0,
                + (f" sim={c['similarity']:.3f}" if c.get("similarity") is not None else "")
                for c in (ident.data.get("suggestions") or [])[:3])
            + (f" — sobre {data_label}" if data_label else ""))
+        _g(_figura_al_nodo, "ordenes", [(ident.figure_b64, "")],     # BUG-0269
+           spec={"paso": "identificacion", "lam": float(lam), "d": int(d),
+                 "D": int(D),
+                 "pre_path": (os.path.abspath(os.path.expanduser(pre_path))
+                              if pre_path else ""),
+                 "inp_path": os.path.abspath(os.path.expanduser(inp_path))})
         items = [TextContent(type="text", text=text)]
         if ident.figure_b64:
             items.append(_imagen(ident.figure_b64, "guided_identification"))
@@ -7013,6 +7014,109 @@ def _nodo_pendiente(guion_path: str, nodo: str, propuesta: str,
         g.carril = "guiado"
     save_guion(g, gp)
     return f"◆ guion n{version}: **{nodo}** pendiente (propuesta: {propuesta})"
+
+
+def _figura_al_nodo(guion_path: str, nodo: str, figuras, spec=None) -> str:
+    """La figura que el analista MIRÓ en un nodo queda con el guion (BUG-0269).
+
+    Las figuras de los modelos se copian a `figs/`, junto al guion, y la
+    entrada lleva su ruta (`record_version`); las de los nodos —el Box-Cox, la
+    serie a un d, la identificación— se quedaban en el temporal y el guion no
+    las citaba: la evidencia sobre la que se decidió λ, d o los órdenes no
+    viajaba con el registro, y no había puerta para pedirla otra vez.
+
+    `figuras` es una lista de `(b64, sufijo)`: la primera es la del nodo
+    (`figure_path`) y todas quedan, en orden, en `node["figuras"]`. `spec` es
+    lo necesario para REHACERLAS si faltan (`guion_evidencia`): el paso, el
+    `.inp`, λ, d, D y el `.pre` base. Repetir la llamada no duplica: el nombre
+    lleva la huella de la imagen.
+    """
+    import base64 as _b64
+    from art.guion import save_guion
+    gp = os.path.expanduser(guion_path)
+    g = _abre_guion(gp)
+    e = _ultimo_nodo(g, nodo)
+    if e is None:
+        return ""
+    figs = os.path.join(os.path.dirname(gp) or ".", "figs")
+    rutas = []
+    for b64, sufijo in figuras:
+        if not b64:
+            continue
+        os.makedirs(figs, exist_ok=True)
+        nombre = (f"{g.series or 'serie'}_n{e.version}_{nodo}{sufijo}"
+                  f"__{_huella_figura(b64)}.png")
+        with open(os.path.join(figs, nombre), "wb") as fh:
+            fh.write(_b64.b64decode(b64))
+        rutas.append(os.path.join("figs", nombre))
+    if not rutas:
+        return ""
+    e.figure_path = rutas[0]
+    e.node = {**(e.node or {}), "figuras": rutas}
+    if spec:
+        e.node["figura_spec"] = spec
+    save_guion(g, gp)
+    return ""
+
+
+def _figuras_de_un_nodo(spec: dict) -> list:
+    """Rehace las figuras de un nodo desde su `figura_spec` (BUG-0269).
+
+    Las mismas llamadas que hizo `guided_identification` en ese paso, con lo
+    que el nodo guardó: dependen de los datos y de (λ, d, D), no de ninguna
+    estimación, salvo la identificación sobre residuos, que relee el `.pre`.
+    """
+    from art.describe import (describe_boxcox, describe_seasonality,
+                              describe_identification)
+    inp = spec.get("inp_path") or ""
+    ts, _ = _load_ts_model(inp)
+    paso = spec.get("paso")
+    lam = float(spec.get("lam", 1.0))
+    d = int(spec.get("d", 0))
+    if paso == "boxcox":
+        return [describe_boxcox(ts).figure_b64]
+    if paso == "serie":
+        out = [_plot_series_at_d(ts, lam=lam, d=d)]
+        if spec.get("estacional"):
+            out.append(describe_seasonality(ts).figure_b64)
+        return out
+    if paso == "identificacion":
+        D = int(spec.get("D", 0))
+        pre = spec.get("pre_path") or ""
+        if pre:
+            return [_identificacion_sobre_residuos(ts, pre)[0].figure_b64]
+        return [describe_identification(
+            ts, d=d, D=D, lam=lam,
+            estacional=_estacional_del_nodo3(ts, D)).figure_b64]
+    return []
+
+
+def _identificacion_sobre_residuos(ts, pre_path: str):
+    """La identificación sobre los residuos del `.pre` base (ruta B1, o tras
+    calibrar anómalos): lo que enseña la llamada 4 con `pre_path`."""
+    import fue as _fue
+    from art.describe import _resid_start as _rs, describe_identification
+    # BUG-0164. De este modelo sólo se toman la ESTRUCTURA, la serie y
+    # los RESIDUOS; de él salen residuos, μ y los órdenes del base,
+    # y ninguna razón t. Así que le toca
+    # `mirar`, no `estimar` — y con `estimar` rechazando el `.pre`
+    # (BUG-0159) esta puerta se quedó cerrada para el encadenado, que
+    # es el modo NORMAL de usarla.
+    _, m_pre = _mirar(pre_path)
+    res_start = _rs(m_pre)
+    # En FRACCIÓN, como toda figura de residuos: pyfug rotula ×100 %
+    # y los residuos vienen en la escala de `refactor` (BUG-0084). Y
+    # la Q con los grados de libertad del modelo del que salen: sus
+    # ARMA estimados (BUG-0190).
+    from fue.diagnostics import free_arma_count as _fac
+    _rf = float(getattr(m_pre, "refactor", None) or 1.0)
+    _res = [float(v) / _rf for v in m_pre.residuals.data]
+    res_ts = _fue.TimeSeries(
+        _res, freq=ts.freq,
+        start=res_start, name=f"Resid {ts.name or ''}"
+    )
+    return describe_identification(res_ts, d=0, D=0, lam=1.0,
+                                   npar=_fac(m_pre)), m_pre
 
 
 def _confirma_nodo(guion_path: str, nodo: str, decidido: str, valor=None,
@@ -12518,6 +12622,72 @@ def get_out_report(inp_path: str, resumen: bool = False) -> list:
 # Tool: guion_evidencia — la evidencia de un nodo, SIN reestimar
 # ---------------------------------------------------------------------------
 
+def _evidencia_de_un_nodo(g, e, guion_path: str, con_figura: bool) -> list:
+    """La evidencia de un NODO de decisión: lo decidido, por qué, y la figura
+    que el analista miró (BUG-0269). Si el fichero de `figs/` no está, la
+    figura se rehace desde el `.inp` con lo que el nodo guardó, y se dice."""
+    import base64 as _b64
+    from mcp.types import TextContent
+    nd = e.node or {}
+    raiz = os.path.dirname(os.path.expanduser(guion_path)) or "."
+    L = [f"## Evidencia del nodo `{nd.get('nodo', e.name)}` (n{e.version}) — "
+         f"{g.series}", ""]
+    if e.timestamp:
+        L.append(f"*Registrado {e.timestamp}"
+                 + (f" con `{e.instrumento}`" if e.instrumento else "") + ".*")
+        L.append("")
+    if nd.get("pendiente"):
+        L.append("- **Estado:** pendiente de decidir")
+    for etiqueta, valor in (("Decisión", e.decision),
+                            ("Propuesta de la herramienta",
+                             getattr(e, "propuesta", "")),
+                            ("Evidencia", nd.get("evidencia")),
+                            ("Expectativas", nd.get("expectativas")),
+                            ("Alternativas", nd.get("alternativas")),
+                            ("Razón", e.rationale),
+                            ("Decidido por", e.decided_by)):
+        if valor:
+            L.append(f"- **{etiqueta}:** {valor}")
+    L.append("")
+    imgs = []
+    if con_figura:
+        rutas = list(nd.get("figuras") or
+                     ([e.figure_path] if e.figure_path else []))
+        faltan = [r for r in rutas
+                  if not os.path.exists(os.path.join(raiz, r))]
+        spec = nd.get("figura_spec") or {}
+        if rutas and not faltan:
+            for r in rutas:
+                with open(os.path.join(raiz, r), "rb") as fh:
+                    imgs.append(_b64.b64encode(fh.read()).decode())
+                L.append(f"*Figura: `{os.path.join(raiz, r)}`*")
+        elif spec and os.path.exists(spec.get("inp_path") or ""):
+            try:
+                imgs = [b for b in _figuras_de_un_nodo(spec) if b]
+                L.append(f"*(La figura no estaba guardada: se ha REHECHO desde "
+                         f"`{os.path.basename(spec['inp_path'])}` con lo que el "
+                         f"nodo registró. Depende de los datos y de la "
+                         f"transformación, así que es la misma figura, pero no "
+                         f"el fichero que se guardó.)*")
+            except Exception as _fe:
+                L.append(f"*(Figura no guardada y no regenerable: "
+                         f"{type(_fe).__name__}: {_fe})*")
+        else:
+            L.append("*(Este nodo no tiene figura guardada"
+                     + (": se registró sin pasar por su paso del carril guiado, "
+                        "o con una versión de art anterior a BUG-0269"
+                        if not spec else
+                        f", y su `.inp` (`{spec.get('inp_path')}`) ya no está")
+                     + ".)*")
+    L += ["", "---", "",
+          f"**El mapa:** `guion_map(\"{guion_path}\", version={e.version})` "
+          f"— de dónde viene y qué se decidió después."]
+    items = [TextContent(type="text", text="\n".join(L))]
+    for b in imgs:
+        items.append(_imagen(b, "guion_evidencia"))
+    return items
+
+
 @mcp.tool()
 def guion_evidencia(guion_path: str, version: int = 0,
                     con_figura: bool = True) -> list:
@@ -12547,7 +12717,9 @@ def guion_evidencia(guion_path: str, version: int = 0,
     Parameters
     ----------
     guion_path  : ruta del guion.json
-    version     : versión a mirar. 0 = la última con modelo.
+    version     : versión a mirar. 0 = la última con modelo. La de un NODO de
+                  decisión (λ, d, estacionalidad, órdenes) devuelve lo que se
+                  decidió, su evidencia y la figura que se miró (BUG-0269).
     con_figura  : False si sólo interesa el texto (más barato).
     """
     try:
@@ -12556,17 +12728,20 @@ def guion_evidencia(guion_path: str, version: int = 0,
 
         g = load_guion(os.path.expanduser(guion_path))
         modelos = [e for e in g.entries if not e.is_node]
-        if not modelos:
-            return _err("el guion no tiene ningún modelo todavía.")
         if version:
             e = next((x for x in g.entries if x.version == int(version)), None)
             if e is None:
                 return _err(f"v{version} no está en el guion. Hay: "
                             + ", ".join(f"v{x.version}" for x in g.entries))
             if e.is_node:
-                return _err(f"v{version} es un nodo de DECISIÓN, no un modelo: "
-                            f"no tiene ecuación ni diagnosis. Su contenido está "
-                            f"en `guion_map`.")
+                # BUG-0269: un nodo no tiene ecuación ni diagnosis, pero sí la
+                # evidencia sobre la que se decidió, y su figura.
+                return _evidencia_de_un_nodo(g, e, guion_path, con_figura)
+        elif not modelos:
+            return _err("el guion no tiene ningún modelo todavía. Para la "
+                        "evidencia de un NODO, pide su versión: "
+                        + ", ".join(f"n{x.version} ({(x.node or {}).get('nodo')})"
+                                    for x in g.entries if x.is_node))
         else:
             e = modelos[-1]
 
