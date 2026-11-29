@@ -208,6 +208,9 @@ class Escalera:
     # lo que decidía antes (BUG-0086).
     nivel_simple: str = ""
     criterio_simple: str = ""
+    #: BUG-0268. Por qué, sin ningún peldaño que se sostenga, se recomienda el
+    #: OTRO escalar y no el que lee la firma del residuo. "" si no se cambió.
+    cambio_por_treadway: str = ""
     # DE DÓNDE ARRANCAN LOS PELDAÑOS — BUG-0156.
     #
     # La escalera camina desde el primer extremo del episodio; las
@@ -459,14 +462,46 @@ def escalera_de_ockham(model_base, episodio, dominio: str = "generic",
             "respaldo extramuestral antes de aceptarse.")
 
     recomendado = None
+    cambio = ""
     if mejor_simple is not None and not razones and mejor_simple.se_sostiene:
         recomendado = mejor_simple.nivel
     elif p2.estimado and p2.se_sostiene:
         recomendado = "2"
     elif mejor_simple is not None:
         recomendado = mejor_simple.nivel
+        # BUG-0268. Ningún peldaño se sostiene y se vuelve al escalar. La firma
+        # del residuo se lee sólo sobre los EXTREMOS; si el peldaño que ella
+        # elige FALLA Treadway (no absorbe su fecha, o deja un vecino anómalo)
+        # y el otro escalar lo PASA, el menos malo es el otro: recomendar el
+        # que deja la parte no modelizada del suceso en el vecino, teniendo al
+        # lado el que no la deja, contradice la regla que la propia escalera
+        # cita para subir. Salvo que el contraste de ganancia del peldaño 2
+        # diga lo contrario de lo que ese otro afirma (permanente frente a
+        # `1b`, transitorio frente a `1a`): entonces no se cambia.
+        otro = p1b if mejor_simple is p1a else p1a
 
-    forma = ("permanente" if (mejor_simple is p1a) else "transitoria")
+        def _pasa_treadway(p):
+            return p.estimado and p.absorbe and not p.deja_vecino
+        gan = p2.transitorio if p2.estimado else None
+        contradice = (gan is False) if otro is p1b else (gan is True)
+        if (not _pasa_treadway(mejor_simple) and _pasa_treadway(otro)
+                and not contradice):
+            recomendado = otro.nivel
+            cambio = (
+                f"la firma del residuo lee `{mejor_simple.nivel}`, pero ese "
+                f"peldaño falla la regla de Treadway"
+                + (f" (deja un vecino anómalo "
+                   f"{mejor_simple.treadway[0].vecino_anomalo})"
+                   if mejor_simple.deja_vecino else " (no absorbe su fecha)")
+                + f" y `{otro.nivel}` la pasa"
+                + ("" if gan is None else
+                   "; el contraste de ganancia del peldaño 2 dice "
+                   + ("TRANSITORIO" if gan else "PERMANENTE")
+                   + ", que es lo que `" + otro.nivel + "` afirma"))
+
+    _escalar_rec = next((p for p in (p1a, p1b) if p.nivel == recomendado),
+                        mejor_simple)
+    forma = ("permanente" if (_escalar_rec is p1a) else "transitoria")
     pregunta = (
         f"¿Hay un suceso conocido en esa fecha que explique una alteración "
         f"**{forma}** del nivel? Un cambio de impuestos o de metodología "
@@ -478,6 +513,7 @@ def escalera_de_ockham(model_base, episodio, dominio: str = "generic",
     return Escalera(peldanos=peldanos, episodio=episodio, dominio=dominio,
                     razones_para_subir=razones, recomendado=recomendado,
                     pregunta_extramuestral=pregunta,
+                    cambio_por_treadway=cambio,
                     nivel_simple=(mejor_simple.nivel if mejor_simple
                                   else nivel_simple),
                     criterio_simple=criterio_simple,
@@ -656,6 +692,10 @@ def describe_escalera(escalera: "Escalera"):
             _pega = ("tampoco se estimó" if _alto is None or not _alto.estimado
                      else f"deja vecino ({_alto.treadway[0].vecino_anomalo})"
                      if _alto.deja_vecino else "tampoco deja ruido blanco")
+            if escalera.cambio_por_treadway:
+                L += ["", f"**Entre los dos escalares se recomienda "
+                      f"`{escalera.recomendado}`, no el que lee la firma:** "
+                      f"{escalera.cambio_por_treadway} (BUG-0268)."]
             L += ["", f"**…y aun así se recomienda `{escalera.recomendado}`, "
                   "que es el peldaño bajo.** No es que la subida se haya "
                   f"evaluado y descartado: es que el peldaño 2 {_pega}, así que "

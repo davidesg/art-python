@@ -6852,6 +6852,9 @@ def _texto_escalera(esc, rec: str) -> str:
         L += ["", f"**Había razones para subir y aun así se recomienda "
               f"`{rec}`, el peldaño bajo:**"]
         L += [f"  - {r}" for r in esc.razones_para_subir]
+        if getattr(esc, "cambio_por_treadway", ""):
+            L += ["", f"Entre los dos escalares va `{rec}` y no el que lee la "
+                  f"firma: {esc.cambio_por_treadway} (BUG-0268)."]
         L += ["", "El peldaño 2 tampoco se sostiene, así que **ninguna forma de "
               "esta escalera resuelve el suceso**. Lo recomendado es el menos "
               "malo. Antes de fijarlo, mira si el episodio está bien delimitado "
