@@ -736,6 +736,14 @@ contrastes de orden de integración posteriores no tienen sus críticos
 habituales (Zivot-Andrews). Proponla sólo si el analista la pide o la
 defiende, y enséñale el aviso con sus cifras: sale en la propia salida.
 
+TENDENCIA LINEAL (BUG-0266). art SÍ tiene una tendencia determinista lineal:
+`confirm_and_estimate(..., trend=True)`, con d=0 y D=0. No es una intervención
+(no tiene fecha ni forma) y no se construye con una rampa en la primera
+observación. Es el término de la alternativa «estacionario alrededor de una
+tendencia»; con d≥1 la deriva es la media (`estimate_mu=True`). No la
+propongas por tu cuenta: ofrécela si el analista pregunta por esa alternativa,
+y enséñale el aviso de la previsión, que sale en la salida.
+
 ─────────────────────────────────────────────────────
 ETAPA 4 — CONTRASTES FORMALES
 ─────────────────────────────────────────────────────
@@ -1524,10 +1532,17 @@ def aviso_rampa(model) -> str:
     try:
         from art.interventions import _intervention_param_start
         itvs = list(getattr(model, "interventions", None) or [])
+        # BUG-0266: la tendencia lineal `trend` es la misma cosa desde el
+        # origen de la muestra, y fija la previsión igual.
         rampas = [(i, it) for i, it in enumerate(itvs)
-                  if str(getattr(it, "type", "")).lower() == "ramp"]
+                  if str(getattr(it, "type", "")).lower() in ("ramp", "trend")]
         if not rampas:
             return ""
+
+        def _desde_el_origen(it):
+            return (str(getattr(it, "type", "")).lower() == "trend"
+                    or int(getattr(it, "at", 0) or 0) == 0)
+        con_fecha = [it for _, it in rampas if not _desde_el_origen(it)]
         import numpy as _np
         r = getattr(model, "_result", None)
         # NUNCA `x or []` sobre algo que puede ser un array de numpy: su verdad
@@ -1563,12 +1578,32 @@ def aviso_rampa(model) -> str:
                 fecha = f"{per:02d}/{yr}" if freq > 1 else str(yr)
             except Exception:
                 fecha = f"obs {int(it.at) + 1}"
+            _que = ("tendencia lineal (`trend`), desde el inicio de la muestra"
+                    if str(getattr(it, "type", "")).lower() == "trend"
+                    else f"rampa en {fecha}"
+                    + (" (el inicio de la muestra: es una tendencia lineal)"
+                       if _desde_el_origen(it) else ""))
             if om is None:
-                filas.append(f"   · rampa en {fecha}: ω aún sin estimar")
+                filas.append(f"   · {_que}: ω aún sin estimar")
             else:
                 anual = (f" ≈ {om * freq:+.2f}{u} al año" if freq > 1 else "")
-                filas.append(f"   · rampa en {fecha}: ω = {om:+.4f}{u} por "
-                             f"periodo{anual}, desde esa fecha y PARA SIEMPRE")
+                filas.append(f"   · {_que}: ω = {om:+.4f}{u} por "
+                             f"periodo{anual}, "
+                             + ("sobre toda la muestra" if _desde_el_origen(it)
+                                else "desde esa fecha") + " y PARA SIEMPRE")
+        if not con_fecha:
+            # BUG-0266: una tendencia desde el origen no tiene fecha elegida
+            # sobre el dato; el aviso de Zivot-Andrews no le toca. Lo de la
+            # previsión sí.
+            return ("\n\n> ⚠ **TENDENCIA DETERMINISTA EN EL NIVEL — fija la "
+                    "previsión a largo plazo sin fecha de caducidad.**\n>\n"
+                    + "\n".join("> " + f for f in filas) + "\n>\n"
+                    "> La función de previsión hereda esa pendiente "
+                    "indefinidamente y la **banda no recoge incertidumbre "
+                    "sobre ella**, porque entra como conocida. Es la "
+                    "alternativa «estacionario alrededor de una tendencia»: "
+                    "antes de adoptarla, contrasta la estocástica (d=1 con "
+                    "media) en el nodo d.")
         return ("\n\n> ⚠ **RAMPA EN EL NIVEL — cambia la previsión a largo plazo "
                 "sin fecha de caducidad** (BUG-0182).\n>\n"
                 + "\n".join("> " + f for f in filas) + "\n>\n"
@@ -7587,6 +7622,7 @@ def confirm_and_estimate(inp_path: str, output_path: str,
                           estimate_mu: bool = False,
                           seasonal: bool | None = None,
                           easter: bool = False,
+                          trend: bool = False,
                           include_histogram: bool = False,
                           domain: str = "",
                           guion_path: str = "",
@@ -7677,6 +7713,17 @@ def confirm_and_estimate(inp_path: str, output_path: str,
                       armónicos a un modelo con intervenciones (n_harmonics=2,
                       seasonal=True) o se quitan (seasonal=False). Antes se
                       ignoraban en silencio. Con un .pre de D=1 se rechaza.
+    trend           : add the deterministic LINEAR TREND (BUG-0266): the engine
+                      builds it itself (1, 2, …, n over the whole sample). Like
+                      `easter`, a deterministic term and NOT an intervention: no
+                      date, no form, it does not go through the intervention
+                      node. It is the term of the alternative «stationary
+                      around a trend», so it needs d=0 and D=0 — with a
+                      difference a linear trend is the mean of ∇y: use
+                      `estimate_mu=True` there (the call is rejected). Works
+                      with `base_pre_path` too: it is ADDED to the inherited
+                      deterministic terms and not duplicated. Do not use a
+                      `ramp` at the first observation for this.
     easter          : add the EASTER (Semana Santa) calendar regressor. MONTHLY
                       series only — the engine builds it itself: 1.0 in the month
                       of Easter Sunday, split 0.5 March + 0.5 April when Good
@@ -7834,8 +7881,12 @@ def confirm_and_estimate(inp_path: str, output_path: str,
                     f"los armónicos deterministas serían redundantes. Para "
                     f"la ruta determinista, estima desde el .inp con D=0.")
             arm_base = terminos_armonicos(m_base.interventions)
+            if trend and (int(d_base if d is None else d) + _Db) > 0:
+                return _err(_TREND_CON_DIFERENCIA.format(
+                    d=int(d_base if d is None else d), D=_Db))
             m = _build_arma_on_model(m_base, p=p, q=q, P=P, Q=Q,
                                      estimate_mu=estimate_mu, easter=easter,
+                                     trend=trend,
                                      d=d, ar_seeds=ar_seeds,
                                      n_harmonics=n_harmonics,
                                      seasonal=seasonal,
@@ -7846,11 +7897,13 @@ def confirm_and_estimate(inp_path: str, output_path: str,
             d = 1 if d is None else int(d)
             D = 0 if D is None else int(D)
             n_harmonics = 5 if n_harmonics is None else int(n_harmonics)
+            if trend and (d + D) > 0:
+                return _err(_TREND_CON_DIFERENCIA.format(d=d, D=D))
             m_fresh = _make_model(ts, lam=lam, d=d, D=D, p=p, q=q,
                                   n_harmonics=n_harmonics, P=P, Q=Q,
                                   estimate_mu=estimate_mu, seasonal=seasonal,
                                   easter=easter, ar_seeds=ar_seeds,
-                                  ar_f_freqs=ar_f_freqs)
+                                  ar_f_freqs=ar_f_freqs, trend=trend)
             _write_inp(ts, m_fresh, output_path)
 
         _, m = _load_fitted(output_path)
@@ -9309,6 +9362,16 @@ def export_guion(guion_path: str, output_html: str) -> list:
 # Tool: compare_versions — side-by-side model comparison  (Bloque Q)
 # ---------------------------------------------------------------------------
 
+#: BUG-0266. Una tendencia lineal diferenciada es una constante: con d o D ≥ 1
+#: es la media de la serie diferenciada, y las dos juntas no se identifican.
+_TREND_CON_DIFERENCIA = (
+    "trend=True con d={d}, D={D}: una tendencia lineal diferenciada es una "
+    "constante, es decir, la MEDIA de la serie diferenciada. Con diferencias, "
+    "la deriva se pide con `estimate_mu=True`; `trend=True` es el término de "
+    "la alternativa «estacionario alrededor de una tendencia» y va con d=0, "
+    "D=0.")
+
+
 def _spec_diff(spec_a: dict, spec_b: dict) -> list[str]:
     """Return list of 'key: a→b' strings for each spec field that changed."""
     changes = []
@@ -9325,10 +9388,16 @@ def _spec_diff(spec_a: dict, spec_b: dict) -> list[str]:
                for iv in spec_a.get("interventions", [])}
     itvs_b = {(iv.get("type", "?"), iv.get("date", "?"))
                for iv in spec_b.get("interventions", [])}
-    for t, d in sorted(itvs_b - itvs_a):
-        changes.append(f"+{t}({d})")
-    for t, d in sorted(itvs_a - itvs_b):
-        changes.append(f"−{t}({d})")
+    # BUG-0266: un determinista sin fecha (`easter`, `trend`) se rotula sin
+    # paréntesis; antes salía `trend(?)`.
+    from art.guion import SIN_FECHA
+
+    def _rot(t, d):
+        return f"{t}" if t in SIN_FECHA else f"{t}({d})"
+    for t, d in sorted(itvs_b - itvs_a, key=str):
+        changes.append("+" + _rot(t, d))
+    for t, d in sorted(itvs_a - itvs_b, key=str):
+        changes.append("−" + _rot(t, d))
     return changes
 
 
