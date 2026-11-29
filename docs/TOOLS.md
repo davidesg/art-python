@@ -291,6 +291,7 @@ guion_path  : (optional) guion.json — unused currently, reserved
 | `estimate_mu` | boolean | no | `False` |
 | `seasonal` | — | no | `None` |
 | `easter` | boolean | no | `False` |
+| `trend` | boolean | no | `False` |
 | `include_histogram` | boolean | no | `False` |
 | `domain` | string | no | `` |
 | `guion_path` | string | no | `` |
@@ -381,6 +382,17 @@ n_harmonics     : harmonic pairs cos/sin (D=0). None (default) = 5 in a
                   armónicos a un modelo con intervenciones (n_harmonics=2,
                   seasonal=True) o se quitan (seasonal=False). Antes se
                   ignoraban en silencio. Con un .pre de D=1 se rechaza.
+trend           : add the deterministic LINEAR TREND (BUG-0266): the engine
+                  builds it itself (1, 2, …, n over the whole sample). Like
+                  `easter`, a deterministic term and NOT an intervention: no
+                  date, no form, it does not go through the intervention
+                  node. It is the term of the alternative «stationary
+                  around a trend», so it needs d=0 and D=0 — with a
+                  difference a linear trend is the mean of ∇y: use
+                  `estimate_mu=True` there (the call is rejected). Works
+                  with `base_pre_path` too: it is ADDED to the inherited
+                  deterministic terms and not duplicated. Do not use a
+                  `ramp` at the first observation for this.
 easter          : add the EASTER (Semana Santa) calendar regressor. MONTHLY
                   series only — the engine builds it itself: 1.0 in the month
                   of Easter Sunday, split 0.5 March + 0.5 April when Good
