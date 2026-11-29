@@ -1265,7 +1265,9 @@ valores y no de la covarianza.
 Parameters
 ----------
 guion_path  : ruta del guion.json
-version     : versión a mirar. 0 = la última con modelo.
+version     : versión a mirar. 0 = la última con modelo. La de un NODO de
+              decisión (λ, d, estacionalidad, órdenes) devuelve lo que se
+              decidió, su evidencia y la figura que se miró (BUG-0269).
 con_figura  : False si sólo interesa el texto (más barato).
 
 ---
