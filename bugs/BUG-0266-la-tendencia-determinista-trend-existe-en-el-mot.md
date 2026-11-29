@@ -118,9 +118,11 @@ Hechos (1), (3) y (4) de la propuesta; (2) queda para decisión de David.
    dato. Lo de la previsión —la pendiente se hereda sin caducidad y la banda no
    la recoge— se sigue diciendo.
 
-No hecho, (2): ofrecer en el nodo d la ruta «d=0 + `trend`» con el ADF/KPSS con
-tendencia cuando `trend_r2` es alto. Cambia lo que art PROPONE en el nodo d, y
-es una decisión de método.
+No se hace, (2): ofrecer en el nodo d la ruta «d=0 + `trend`» con el ADF/KPSS
+con tendencia cuando `trend_r2` es alto. **Decisión de David (29-nov-2026):
+no.** La tendencia determinista es un instrumento avanzado, no es estándar en
+Box y Jenkins ni en la escuela, y art no la ofrece salvo que el analista la
+busque expresamente. Queda como está: existe (`trend=True`) y no se propone.
 
 Medido: `trend=True` sobre la serie del parte, AR(1) con media y d=0, da
 ℓ=−238,817 y ω=−0,5649, lo mismo que la rampa en 1730.
