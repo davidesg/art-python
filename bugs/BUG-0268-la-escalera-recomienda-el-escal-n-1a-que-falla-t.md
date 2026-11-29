@@ -131,9 +131,8 @@ recomienda `1b`; un escalón, `1a`.
 ## Resolution (2026-11-29): (b) and (d)
 
 Hechos (b) y (d), que quitan las dos manifestaciones del parte: el repro sale
-con 0 y el parte se cierra. (a) y (c) NO están hechos: no tienen síntoma propio
-en el repro, cambian cuándo la escalera sube de peldaño y son una decisión de
-diseño que espera a David (abajo, «Pendiente de diseño»).
+con 0 y el parte se cierra. (a) se hizo después, con estudio y decisión de David; (c) se decidió no
+hacerlo (abajo).
 
 (b) `escalera_de_ockham`, en la rama en que NINGÚN peldaño se sostiene y se
 vuelve al escalar: si el peldaño que lee la firma del residuo falla Treadway
@@ -158,10 +157,25 @@ fuera de la banda de AIC, se dice (`lo_fijado_esta_fuera_de_banda`).
 En el fixture: la escalera recomienda `1b` (antes `1a`) y la Llamada 2 con
 «transitorio» fija `1/1739×2` (antes `1/1739×1`).
 
-Pendiente de diseño: (a) separar la adecuación del suceso (Treadway en la fecha y sus
-vecinos) de la del modelo (Q, JB), para que una Q que falla por ARMA ausente
-no descalifique todos los peldaños; (c) que `lectura_escalar` cuente un vecino
-compensador por debajo del umbral de extremo.
+(a), hecho después (decisión de David, 29-nov-2026, sobre un estudio con 4.983
+sucesos simulados de verdad conocida y 53 episodios reales). Un peldaño «se
+sostiene» si resuelve el SUCESO: absorbe su fecha y no deja vecino anómalo. Q
+y JB son del MODELO: se informan aparte (`Escalera.falta_estructura`, «El
+suceso y el modelo, por separado») y no descalifican una forma ni son razón
+para subir; «Inadecuación» sale de `razones_para_subir`. Y la reducción: si el
+peldaño 2 son dos escalones en la fecha del suceso, su ganancia no se
+distingue de cero y `1b` resuelve el suceso, se recomienda `1b`
+(`Escalera.reduccion`), que es la misma forma con un parámetro menos. En la
+simulación la forma correcta pasa del 63,8 % al 77,4 % y la lectura contraria
+(permanente por transitorio o al revés) no cambia (11,8 % y 11,9 %); en los
+casos reales cambia la recomendación de 8 episodios de 53.
 
-Tests: `tests/test_bug_0268_escalera_treadway.py`.
+Decidido NO hacer: (c) que `lectura_escalar` cuente un vecino compensador por
+debajo del umbral de extremo (la reducción cubre su caso), y cambiar el
+sentido de la búsqueda de forma al de las tesis, de lo general a lo específico
+(no mejora la lectura, pierde 8-10 puntos en el escalón limpio y mueve 26 de
+53 casos reales).
+
+Tests: `tests/test_bug_0268_escalera_treadway.py`,
+`tests/test_bug_0268_a_suceso_y_modelo.py`.
 

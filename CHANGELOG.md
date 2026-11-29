@@ -6,6 +6,18 @@ the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 
 ## art-tseries — unreleased
 
+**The ladder judges the form by the event, not by the model's adequacy
+(BUG-0268, point a).** A rung of the Ockham ladder holds if it resolves the
+event: it absorbs its date and leaves no anomalous neighbour. Q and JB belong
+to the model; they are reported apart («El suceso y el modelo, por separado»)
+and no longer disqualify a form or count as a reason to climb, so a Q that
+fails because the ARMA is missing does not change the verdict on the event.
+And two steps at the event date whose gain is not distinct from zero are
+recommended as one impulse (`1b`), the same form with one parameter less. On
+4,983 simulated events with known truth the right form goes from 63.8 % to
+77.4 % and the contrary reading (permanent for transitory) stays at 12 %.
+`Escalera.falta_estructura`, `Escalera.reduccion`.
+
 **Which interventions stay: the influence analysis and the reason of each one.**
 art closed the intervention node on significance (t, Wald, Treadway). In the
 school a term of intervention stays if it has an extra-sample explanation or
