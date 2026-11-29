@@ -4,7 +4,7 @@ In-repo bug tracker for **ART (art-tseries)**.  One Markdown file per bug (`BUG-
 
 New report: `art-bug new` (or copy `TEMPLATE.md`).  Validate: `art-bug check`.  A fix commit references the id, e.g. `fix(pipeline): BUG-0001 …`.
 
-**263 report(s), 4 open.**
+**264 report(s), 4 open.**
 
 | id | status | sev | component | title | fixed in |
 |----|--------|-----|-----------|-------|----------|
@@ -264,6 +264,7 @@ New report: `art-bug new` (or copy `TEMPLATE.md`).  Validate: `art-bug check`.  
 | [BUG-0263](BUG-0263-el-protocolo-del-carril-autonomo-no-llega-a-un-cliente-que-trunca-las-instrucciones.md) | fixed | high | mcp | El protocolo del carril autónomo no llega a un cliente que trunca las instrucciones del servidor, y ninguna herramienta lo sirve | 0.2.7 |
 | [BUG-0264](BUG-0264-el-protocolo-autonomo-no-manda-las-intervenciones-a-la-propuesta-de-art.md) | fixed | medium | mcp | El protocolo del carril autónomo no manda el nodo de intervenciones a la propuesta de art ni dice que las formas van en niveles | 0.2.7 |
 | [BUG-0265](BUG-0265-el-carril-autonomo-no-alcanza-a-las-herramientas-sin-modo-y-abre-el-visor.md) | fixed | high | mcp | El carril autónomo no alcanza a las herramientas sin `modo`, que devuelven sus figuras y abren el visor; y las que tienen `modo` abren el visor igualmente | 0.2.7 |
+| [BUG-0266](BUG-0266-la-tendencia-determinista-trend-existe-en-el-mot.md) | fixed | medium | mcp-tools | La tendencia determinista trend existe en el motor FUE pero ninguna herramienta MCP la ofrece, y compare_versions la rotula trend(?) | unreleased |
 | [BUG-0267](BUG-0267-guided-intervention-construye-una-forma-sin-pasa.md) | fixed | high | mcp-tools | guided_intervention construye una forma sin pasar por la Llamada 2, y la diagnosis sugiere esa forma (pulse) cuando la Llamada 2 dice escalón | unreleased |
 | [BUG-0269](BUG-0269-las-figuras-de-los-nodos-box-cox-serie-a-d-ident.md) | fixed | medium | mcp-tools | Las figuras de los nodos (Box-Cox, serie a d, identificación) se escriben en el temporal compartido y el guion no las referencia; ninguna herramienta vuelve a dibujar la figura de una versión del guion | unreleased |
 | [BUG-0020](BUG-0020-the-boxcox-lambda-for-IPC_ES-flipped-from-1-to-0.md) | wontfix | low | identification | art now picks lambda=0 for IPC_ES where on 2026-08-07 it picked lambda=1 — the first rung of the identification moved | — |

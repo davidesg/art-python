@@ -1013,6 +1013,7 @@ def _mu_seed(ts, lam, d, D, estimate_mu, refactor=_RESCALE_FACTOR):
 def _build_arma_on_model(m_base, p, q: int,
                          P: int = 0, Q: int = 0,
                          estimate_mu=None, easter: bool = False,
+                         trend: bool = False,
                          d: int | None = None,
                          ar_seeds: list | None = None,
                          n_harmonics: int | None = None,
@@ -1193,6 +1194,11 @@ def _build_arma_on_model(m_base, p, q: int,
     itvs = list(m_base.interventions or [])
     if easter and not any(getattr(i, "type", "") == "easter" for i in itvs):
         itvs.append(fue.Intervention("easter", at=0, omega=[0.0],
+                                     omega_free=[True]))
+    # LA TENDENCIA LINEAL — BUG-0266. Igual que `easter`: se añade sobre los
+    # deterministas heredados y no se duplica.
+    if trend and not any(getattr(i, "type", "") == "trend" for i in itvs):
+        itvs.append(fue.Intervention("trend", at=0, omega=[0.0],
                                      omega_free=[True]))
 
     # LOS ARMÓNICOS — BUG-0245. Se heredaban siempre, y `n_harmonics` /
@@ -1386,7 +1392,8 @@ def _make_model(ts, lam: float, d: int, D: int,
                 seasonal: bool | None = None,
                 easter: bool = False,
                 ar_seeds: list | None = None,
-                ar_f_freqs: list | None = None):
+                ar_f_freqs: list | None = None,
+                trend: bool = False):
     """
     Build a fue.Model from SARIMA(p,d,q)(P,D,Q)_s spec.
 
@@ -1552,6 +1559,15 @@ def _make_model(ts, lam: float, d: int, D: int,
                 f"(freq=12); ésta tiene freq={freq}."
             )
         itvs.append(fue.Intervention("easter", at=0, omega=[0.0],
+                                     omega_free=[True]))
+
+    # LA TENDENCIA LINEAL — BUG-0266. El motor la construye él mismo (1, 2, …,
+    # n) y, como Semana Santa, no es un suceso: no tiene fecha ni forma. Es el
+    # término de la alternativa «estacionario alrededor de una tendencia», así
+    # que va con d=0 y D=0 (lo comprueba quien llama: con una diferencia es la
+    # media de ∇y).
+    if trend:
+        itvs.append(fue.Intervention("trend", at=0, omega=[0.0],
                                      omega_free=[True]))
 
     # LOS AR(2) DE FRECUENCIA FIJA. Un factor (1 − φ₁B − φ₂B²) con la frecuencia

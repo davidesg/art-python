@@ -6,6 +6,14 @@ the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 
 ## art-tseries — unreleased
 
+**The linear trend the engine has, offered (BUG-0266).** fue has a
+deterministic linear trend and art wrote, drew and recorded it, but no tool
+offered it: the analyst used a ramp at the first observation or edited the
+`.inp`. `confirm_and_estimate(..., trend=True)` adds it, like `easter`, with
+d=0 and D=0 (with a difference it is the mean of the differenced series, and
+the call says so). `compare_versions` labels it `+trend`, not `+trend(?)`, and
+the forecast warning covers it without the Zivot-Andrews paragraph, which is
+for a date chosen on the data.
 **The figures of the nodes stay with the guion (BUG-0269).** The figure of a
 model was copied to `figs/`, beside the guion; the ones the analyst looks at to
 decide λ, d, the seasonal route and the orders (Box-Cox, the series at a d, the
