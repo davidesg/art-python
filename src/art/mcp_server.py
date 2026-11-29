@@ -3324,7 +3324,7 @@ def intervention_ladder(inp_path: str,
     LO QUE SÍ JUSTIFICA SUBIR, en este orden:
       1. **Treadway** — la forma de abajo deja un anómalo de vecino. Evidencia
          objetiva: la parte no modelizada del suceso cae entera ahí.
-      2. **Inadecuación** — la forma de abajo no deja ruido blanco.
+      2. **Duración** — el episodio dura más de un período.
       3. **Dominio** — la lectura simple es implausible para esta clase de
          serie (una caída PERMANENTE en un índice de precios es poco usual).
       4. **Ausencia de explicación extramuestral** — y ésta la herramienta NO
@@ -6934,7 +6934,7 @@ def _texto_escalera(esc, rec: str) -> str:
         marca = "**◀ elegido**" if p.nivel == rec else ""
         est = ("se sostiene" if p.se_sostiene else
                f"deja vecino ({p.treadway[0].vecino_anomalo})" if p.deja_vecino
-               else "inadecuado")
+               else "no absorbe su fecha")
         w1 = f"ω(1)={p.omega_1:+.4f}" if p.omega_1 is not None else ""
         L.append(f"- `{p.nivel}` {p.nombre} · AIC {p.aic:.2f} · {w1} · "
                  f"{est} {marca}")
@@ -6971,11 +6971,22 @@ def _texto_escalera(esc, rec: str) -> str:
               "que toca: dos intervenciones, y el contraste de su ganancia "
               "**NETA** (`test_interventions(..., ganancia_neta=[i, j])`, "
               "BUG-0157)."]
+    elif getattr(esc, "reduccion", ""):
+        L += ["", "Había razones para subir:"]
+        L += [f"  - {r}" for r in esc.razones_para_subir]
+        L += ["", f"**Por la forma reducida del peldaño 2 se recomienda "
+              f"`{rec}`:** {esc.reduccion} (BUG-0268)."]
     else:
         L += ["", "**No hubo razón para subir**: la lectura simple absorbe su "
-              "fecha, no deja vecino y el modelo es adecuado. El AIC no arbitra "
+              "fecha y no deja vecino"
+              + ("" if getattr(esc, "falta_estructura", "")
+                 else ", y el modelo es adecuado")
+              + ". El AIC no arbitra "
               "la subida — subir aquí sería añadir parámetros a un problema "
               "resuelto."]
+    if getattr(esc, "falta_estructura", ""):
+        L += ["", f"**El suceso y el modelo, por separado:** "
+              f"{esc.falta_estructura} (BUG-0268)."]
     L += ["", "❓ " + esc.pregunta_extramuestral]
     return "\n".join(L)
 
@@ -6995,7 +7006,7 @@ def _alternativas_escalera(esc, rec: str) -> str:
             partes.append(f"{p.nivel} ({p.nombre}): no estimable")
             continue
         pega = (f"deja vecino {p.treadway[0].vecino_anomalo}" if p.deja_vecino
-                else "no deja ruido blanco" if not p.adecuado
+                else "no absorbe su fecha" if not p.absorbe
                 else "se sostiene, pero no había razón para subir a él")
         partes.append(f"{p.nivel} ({p.nombre}): AIC {p.aic:.2f}, {pega}")
     return " · ".join(partes)

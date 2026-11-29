@@ -1592,7 +1592,7 @@ parámetros. Eso es lo contrario de la navaja.
 LO QUE SÍ JUSTIFICA SUBIR, en este orden:
   1. **Treadway** — la forma de abajo deja un anómalo de vecino. Evidencia
      objetiva: la parte no modelizada del suceso cae entera ahí.
-  2. **Inadecuación** — la forma de abajo no deja ruido blanco.
+  2. **Duración** — el episodio dura más de un período.
   3. **Dominio** — la lectura simple es implausible para esta clase de
      serie (una caída PERMANENTE en un índice de precios es poco usual).
   4. **Ausencia de explicación extramuestral** — y ésta la herramienta NO

@@ -24,11 +24,19 @@ Lo que justifica subir es, en este orden:
 1. **Treadway** — la forma de abajo deja un vecino anómalo. Es evidencia
    objetiva y no cuesta preguntar nada: la parte no modelizada del suceso cae
    entera en el vecino (ver `interventions.check_intervention_fit`).
-2. **Inadecuación** — la forma de abajo no deja ruido blanco.
+2. **Duración** — el episodio dura más de un período.
 3. **Dominio** — la lectura simple es implausible para esta clase de serie. Una
    caída PERMANENTE de nivel en un índice de precios es poco usual.
 4. **Ausencia de explicación extramuestral** — no hay suceso conocido que
    justifique la forma simple.
+
+**Que el modelo no deje ruido blanco NO es razón para subir** (BUG-0268 a).
+Q y JB hablan del MODELO; Treadway, del SUCESO. Una Q que falla por ARMA
+ausente descalificaba todos los peldaños por igual y el veredicto sobre el
+suceso acababa dependiendo de una inadecuación ajena a él. Un peldaño se
+sostiene si resuelve el suceso; la adecuación se informa aparte, como lo que
+falta por hacer en el modelo. Estudio: 4.983 sucesos simulados y 53 reales
+(2026-11-29).
 
 Los dos primeros los ve la herramienta. El tercero lo sabe por `decide_domain`.
 **El cuarto sólo lo sabe el analista**, y por eso este módulo lo pregunta en vez
@@ -183,9 +191,12 @@ class Peldano:
 
     @property
     def se_sostiene(self) -> bool:
-        """El peldaño aguanta: absorbe, no deja vecino y deja ruido blanco."""
-        return self.estimado and self.absorbe and not self.deja_vecino \
-            and self.adecuado
+        """El peldaño RESUELVE EL SUCESO: absorbe su fecha y no deja vecino.
+
+        No pide ruido blanco (BUG-0268 a): `adecuado` es del modelo, se
+        informa aparte y no descalifica una forma.
+        """
+        return bool(self.estimado and self.absorbe and not self.deja_vecino)
 
     @property
     def transitorio(self) -> bool | None:
@@ -211,6 +222,12 @@ class Escalera:
     #: BUG-0268. Por qué, sin ningún peldaño que se sostenga, se recomienda el
     #: OTRO escalar y no el que lee la firma del residuo. "" si no se cambió.
     cambio_por_treadway: str = ""
+    #: BUG-0268 (a). El peldaño recomendado resuelve el suceso pero el modelo
+    #: no deja ruido blanco: lo que falta es del modelo, no de la forma.
+    falta_estructura: str = ""
+    #: BUG-0268 (a). Dos escalones con ganancia nula en la fecha del suceso
+    #: SON un impulso: se recomienda `1b` y aquí se dice por qué.
+    reduccion: str = ""
     # DE DÓNDE ARRANCAN LOS PELDAÑOS — BUG-0156.
     #
     # La escalera camina desde el primer extremo del episodio; las
@@ -248,6 +265,8 @@ class Escalera:
         analista necesita saber: no es que se haya elegido bien, es que ninguna
         de las formas de esta escalera resuelve el suceso.
         """
+        if self.reduccion:
+            return False
         return bool(self.razones_para_subir) and not self.subio
 
 
@@ -448,9 +467,6 @@ def escalera_de_ockham(model_base, episodio, dominio: str = "generic",
                 f"**Treadway**: la lectura simple deja un anómalo de vecino "
                 f"({lado}). La parte no modelizada del suceso cae entera ahí — "
                 "es evidencia de que la representación se queda corta.")
-        if not mejor_simple.adecuado:
-            razones.append("**Inadecuación**: la lectura simple no deja ruido "
-                           "blanco (Q o JB rechazan).")
     if L > 1:
         razones.append(f"**El episodio dura {L} períodos**: una intervención "
                        "escalar no puede representar más de uno.")
@@ -499,6 +515,33 @@ def escalera_de_ockham(model_base, episodio, dominio: str = "generic",
                    + ("TRANSITORIO" if gan else "PERMANENTE")
                    + ", que es lo que `" + otro.nivel + "` afirma"))
 
+    # BUG-0268 (a), la reducción. El peldaño 2 de DOS escalones en la fecha
+    # del suceso anida al impulso: con ganancia nula ES el impulso, con un
+    # parámetro menos. Si `1b` además resuelve el suceso, se recomienda `1b`.
+    reduccion = ""
+    if (recomendado == "2" and p2.n_omega == 2 and at == at_1
+            and p2.transitorio and p1b.estimado and p1b.se_sostiene):
+        recomendado = "1b"
+        reduccion = (
+            "el peldaño 2 son dos escalones en la fecha del suceso y su "
+            f"contraste de ganancia no rechaza ω(1)=0 (p={p2.wald_p:.3f}): "
+            "dos escalones con ganancia nula SON un impulso de nivel, y `1b` "
+            "lo dice con un parámetro menos, absorbe su fecha y no deja "
+            "vecino anómalo")
+
+    # BUG-0268 (a). La adecuación es del MODELO y se informa aparte.
+    _p_rec = next((p for p in peldanos if p.nivel == recomendado), None)
+    falta = ""
+    if _p_rec is not None and _p_rec.estimado and not _p_rec.adecuado:
+        _que = " y ".join(n for n, ok in (("Q", _p_rec.q_pass),
+                                           ("JB", _p_rec.jb_pass)) if not ok)
+        falta = (
+            f"con `{recomendado}` el modelo NO deja ruido blanco ({_que} "
+            "rechaza). Eso es del MODELO, no del suceso: no descalifica la "
+            "forma ni justifica subir de peldaño. Construye la intervención "
+            "y vuelve a identificar la estructura ARMA sobre el modelo que "
+            "la lleva")
+
     _escalar_rec = next((p for p in (p1a, p1b) if p.nivel == recomendado),
                         mejor_simple)
     forma = ("permanente" if (_escalar_rec is p1a) else "transitoria")
@@ -514,6 +557,7 @@ def escalera_de_ockham(model_base, episodio, dominio: str = "generic",
                     razones_para_subir=razones, recomendado=recomendado,
                     pregunta_extramuestral=pregunta,
                     cambio_por_treadway=cambio,
+                    falta_estructura=falta, reduccion=reduccion,
                     nivel_simple=(mejor_simple.nivel if mejor_simple
                                   else nivel_simple),
                     criterio_simple=criterio_simple,
@@ -584,7 +628,7 @@ def describe_escalera(escalera: "Escalera"):
             ax.set_ylabel(f"rung {p.nivel}", fontsize=9)
             ax.grid(alpha=.25)
             marca = "holds" if p.se_sostiene else (
-                "leaves a neighbour" if p.deja_vecino else "inadequate")
+                "leaves a neighbour" if p.deja_vecino else "does not absorb")
             ax.set_title(f"{_nombre_en(p)} — {marca}", fontsize=9, loc="left")
         # EL EJE, EN FECHAS — BUG-0140. El calendario ya estaba aquí
         # (`model.series`); lo que faltaba era leerlo. `desfase` es lo que se
@@ -691,7 +735,7 @@ def describe_escalera(escalera: "Escalera"):
             _alto = escalera.por_nivel("2")
             _pega = ("tampoco se estimó" if _alto is None or not _alto.estimado
                      else f"deja vecino ({_alto.treadway[0].vecino_anomalo})"
-                     if _alto.deja_vecino else "tampoco deja ruido blanco")
+                     if _alto.deja_vecino else "no absorbe su fecha")
             if escalera.cambio_por_treadway:
                 L += ["", f"**Entre los dos escalares se recomienda "
                       f"`{escalera.recomendado}`, no el que lee la firma:** "
@@ -724,10 +768,19 @@ def describe_escalera(escalera: "Escalera"):
                 + (f": {ep.duracion_nivel} impulso(s) en el nivel y vuelta a la "
                    "línea base." if p2.transitorio
                    else ": el nivel se queda desplazado."))
+        if escalera.reduccion:
+            L += ["", f"**Por la forma reducida del peldaño 2 se recomienda "
+                  f"`1b`:** {escalera.reduccion}."]
     else:
-        L += ["**No hay razón para subir.** La lectura simple absorbe su fecha, "
-              "no deja vecino anómalo y el modelo es adecuado. Subir un peldaño "
-              "aquí sería añadir parámetros a un problema resuelto.", ""]
+        L += ["**No hay razón para subir.** La lectura simple absorbe su fecha "
+              "y no deja vecino anómalo"
+              + ("" if escalera.falta_estructura else
+                 ", y el modelo es adecuado")
+              + ". Subir un peldaño aquí sería añadir parámetros a un "
+              "problema resuelto.", ""]
+    if escalera.falta_estructura:
+        L += ["", f"**El suceso y el modelo, por separado:** "
+              f"{escalera.falta_estructura}.", ""]
 
     if len(vivos) > 1:
         mejor = min(vivos, key=lambda p: p.aic)
@@ -762,6 +815,8 @@ def describe_escalera(escalera: "Escalera"):
             dominio=escalera.dominio,
             recomendado=rec,
             razones=escalera.razones_para_subir,
+            falta_estructura=escalera.falta_estructura,
+            reduccion=escalera.reduccion,
             peldanos=[dict(nivel=p.nivel, nombre=p.nombre, aic=p.aic,
                            loglik=p.loglik, omega=p.omega, omega_1=p.omega_1,
                            wald_p=p.wald_p, adecuado=p.adecuado,
