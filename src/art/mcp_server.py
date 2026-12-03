@@ -343,6 +343,16 @@ Ni el BIC ni las t autorizan a saltárselo: comprar parsimonia imponiendo
 restricciones sin contrastar da un modelo estimable, plausible y más simple, que
 es la clase de error que sobrevive.
 
+Y UNA VEZ ESTIMADO EL AR COMPLETO, TAMPOCO SE PODA POR RETARDOS. Que φ₁, φ₄ y
+φ₅ no sean significativos NO los convierte en ceros que quitar: «restringir el
+AR a los retardos 2, 3 y 6» es el mismo AR disperso, llegado por la otra
+puerta. NO lo ofrezcas como opción, ni para ahorrar parámetros. Lo que se hace
+con un AR de orden alto y coeficientes intermedios no significativos es
+`ar_factorization`: lo normal es que enmascare frecuencias estacionales o casi
+estacionales (un AR(6) con raíces de módulo parecido en 0, f=2, f=4 y f=6 es un
+(1 − ΘB⁶) encubierto), y los φ «no significativos» son la huella de raíces
+repartidas, no parámetros que sobran.
+
 EL PROCEDIMIENTO, en orden:
 
   1. estimar el AR(p) COMPLETO, sin restringir → base-line;
@@ -6678,7 +6688,10 @@ def _state_footer(model, inp_path: str, guion_note: str = "",
     # Un factor AR de orden >=2 puede esconder un ciclo -- o una frecuencia
     # estacional. Sólo se ve factorizando, y nada dirigía ahí.
     if any(len(f) >= 2 for f in (getattr(model, "ar", None) or [])):
-        puertas.append("ar_factorization")
+        # Y la tentación con sus φ intermedios no significativos es podarlos
+        # por retardos: se dice aquí, donde se decide (SPS_HICP, 3-dic-2026).
+        puertas.append("ar_factorization (un AR no se poda por retardos: "
+                       "se factoriza)")
     puertas.append("get_out_report")
     # El mapa del laberinto: en cuanto hay más de una versión, poder verlo es
     # parte de poder volver. Construirlo y no mencionarlo lo dejaría huérfano,
