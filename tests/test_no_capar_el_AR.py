@@ -302,3 +302,14 @@ def test_la_herramienta_documenta_las_tres_cosas():
     assert "EXACTLY IDENTIFIED" in src
     assert "Shin-Fuller" in src
     assert "ar_f_freqs" in src and "NAILED" in src
+
+
+def test_tampoco_se_poda_por_retardos_una_vez_estimado():
+    """Con el AR(6) completo y φ₁, φ₄, φ₅ no significativos, el asistente
+    ofreció «restringir el AR a los retardos 2, 3 y 6» (SPS_HICP, 3-dic-2026).
+    Factorizado era un (1 − ΘB⁶) encubierto. La doctrina hablaba del pico de
+    la PACF, no de esta otra puerta al mismo AR disperso."""
+    ins = srv._INSTRUCTIONS
+    assert "TAMPOCO SE PODA POR RETARDOS" in ins
+    assert "NO lo ofrezcas como opción" in ins
+    assert "enmascare frecuencias estacionales" in ins
