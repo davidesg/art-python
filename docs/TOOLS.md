@@ -70,6 +70,7 @@
 |---|---|---|---|
 | `inp_path` | string | yes | — |
 | `sper` | integer | no | `0` |
+| `guion_path` | string | no | `` |
 
 Factorize the estimated AR operator(s) of a fitted model and identify
 candidate seasonal AR_f factors.
@@ -95,6 +96,10 @@ Parameters
 ----------
 inp_path : path to .inp or .pre file (fitted model)
 sper     : seasonal period; 0 (default) uses the series frequency
+guion_path : guion.json de la serie (si se omite, el de la carpeta del
+           modelo). Si el modelo es una entrada del guion, los factores
+           quedan REGISTRADOS en su campo `factorizacion` —módulo,
+           amortiguamiento, periodo y sus SE, fechados; repetir AÑADE—.
 
 ---
 
@@ -690,6 +695,7 @@ guion_*     : registro del cambio de muestra, como en el resto de la suite
 | `run_meg` | boolean | no | `True` |
 | `subdiferenciacion` | boolean | no | `False` |
 | `modelo_d_menos_1` | — | no | `None` |
+| `guion_path` | string | no | `` |
 
 Run formal hypothesis tests on a fitted model.
 
@@ -788,6 +794,11 @@ modelo_d_menos_1 : .pre/.inp del modelo de la MISMA serie en d−1 (BUG-0235).
            tabla de verdad. Es la forma de mirar un modelo en d=2 —desde d=2
            no se contrasta una tercera diferencia—. Implica
            `subdiferenciacion=True`.
+guion_path : guion.json de la serie (si se omite, el de la carpeta del
+           modelo). Si el modelo es una entrada del guion, cada contraste
+           ejecutado queda REGISTRADO en su campo `contrastes` —hipótesis,
+           estadístico, crítico y veredicto, fechados; repetir AÑADE otra
+           corrida—. No los copies a mano: la última línea dice si constan.
 
 ---
 

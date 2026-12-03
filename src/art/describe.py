@@ -2591,6 +2591,30 @@ def _texto_sobredif_no_rechaza(r) -> str:
             "d basta por este lado, sin confirmación fuerte")
 
 
+def _fila_contraste(contraste: str, hipotesis: str, estadistico, veredicto: str,
+                    nombre: str = "LR", crit: "dict | None" = None,
+                    **extra) -> dict:
+    """Un contraste EJECUTADO, como lo guarda el guion (`GuionEntry.contrastes`).
+
+    El informe de `formal_tests` es texto para el asistente, y de ahí al guion
+    sólo llegaba la prosa de éste: el veredicto sin su cifra. Esta fila es la
+    misma línea del informe en forma de datos —el mismo estadístico, el mismo
+    crítico y el MISMO veredicto, tomados de las mismas variables—, para que
+    quien escriba el caso de la serie no tenga que creerse un resumen.
+
+    No calcula nada: sólo recoge. `crit` es el dict de críticos del resultado
+    (`{'10%':…, '5%':…, '1%':…}`); `critico` es el del 5 %, que es contra el
+    que se dicta el veredicto. Lo que no aplica a un contraste no se escribe.
+    """
+    fila = {"contraste": contraste, "hipotesis": hipotesis,
+            "estadistico": estadistico, "nombre_estadistico": nombre,
+            "critico": (crit or {}).get("5%"), "veredicto": veredicto}
+    if crit:
+        fila["criticos"] = dict(crit)
+    fila.update({k: v for k, v in extra.items() if v is not None})
+    return fila
+
+
 def describe_formal_tests(model, run_meg: bool = True,
                           subdiferenciacion: bool = False,
                           modelo_d_menos_1=None) -> Description:
@@ -2734,6 +2758,10 @@ def describe_formal_tests(model, run_meg: bool = True,
             meg_error = f"{type(exc).__name__}: {exc}"
 
     lines = ["## Contrastes formales"]
+    # Lo que se EJECUTÓ, en forma de datos, para el guion (`_fila_contraste`).
+    # Cada fila se añade en el mismo sitio en que se imprime su línea, con las
+    # mismas variables: el registro no puede decir otra cosa que el informe.
+    contrastes: list[dict] = []
     if not _dg_fallos and _dg_avisos:
         # Adecuado, con una salvedad que se nombra pero no bloquea.
         lines += [
@@ -2787,6 +2815,13 @@ def describe_formal_tests(model, run_meg: bool = True,
             f" 1%={sf_res.crit_1pct:.2f})"
             f" → {sf_verdict}"
         )
+        contrastes.append(_fila_contraste(
+            "Shin-Fuller", f"H₀: ρ≈1−4/n={sf_res.phi_null:.4f}",
+            sf_res.phi_1u, sf_verdict, nombre="Φ̂₁ᵤ",
+            crit={"10%": sf_res.crit_10pct, "5%": sf_res.crit_5pct,
+                  "1%": sf_res.crit_1pct},
+            gl=sf_res.df, n=sf_res.n, estimacion=sf_res.phi_dominant,
+            phi=list(sf_res.phi_free)))
         # BUG-0065: el estadístico crece al alejarse de ρₘ EN LOS DOS SENTIDOS.
         # Cuando la raíz dominante queda POR ENCIMA de la nula, un Φ̂₁ᵤ grande no
         # es evidencia de estacionariedad — es lo contrario — y hay que decirlo,
@@ -2838,6 +2873,10 @@ def describe_formal_tests(model, run_meg: bool = True,
             verdict = "Invertible ✓" if r.lr >= c5 else "No invertible ✗"
             lines.append(f"- Factor {r.factor_index+1}: θ̂={r.coef_free:+.4f}, "
                          f"LR={r.lr:.3f} (crít 5%={c5:.2f}) → {verdict}")
+            contrastes.append(_fila_contraste(
+                "DCD", "H₀: θ=1", r.lr, verdict, crit=r._crit,
+                factor=r.factor_index + 1, estimacion=r.coef_free,
+                n=getattr(r, "n", None)))
 
     # DCD del MA estacional — el lado B2 del par que adjudica la ruta estacional
     # (el MEG es el lado B1). Su ley es la de DCD Tabla 3.2, no la de `dcd()`.
@@ -2856,6 +2895,10 @@ def describe_formal_tests(model, run_meg: bool = True,
                            "determinista, ruta B1)")
             lines.append(f"- Factor {r.factor_index+1}: Θ̂={r.coef_free:+.4f}, "
                          f"LR={r.lr:.3f} (crít 5%={c5:.2f}) → {verdict}")
+            contrastes.append(_fila_contraste(
+                "DCD_s", f"H₀: Θ=1 (MA estacional, s={_s})", r.lr, verdict,
+                crit=r._crit, factor=r.factor_index + 1,
+                estimacion=r.coef_free, n=getattr(r, "n", None)))
 
     # DCD sobre-diferenciación regular — confirmatorio del ORDEN DE INTEGRACIÓN
     # (distinto del DCD estándar de arriba: impone ∇ extra + testigo MA(1) θ⁰=+0.85).
@@ -2880,6 +2923,13 @@ def describe_formal_tests(model, run_meg: bool = True,
         lines.append(f"- θ̂={od_nc.coef_free:+.4f} → **no calculable**: "
                      f"{od_nc.motivo_no_calculable or 'LR no finito o negativo'}. "
                      "Este lado NO da veredicto sobre d.")
+        contrastes.append(_fila_contraste(
+            "DCD sobrediferenciación", "H₀: θ=1 (testigo θ⁰=+0.85, ley s=1)",
+            od_nc.lr,
+            "no calculable: "
+            + (od_nc.motivo_no_calculable or "LR no finito o negativo"),
+            crit=od_nc._crit, estimacion=od_nc.coef_free,
+            n=getattr(od_nc, "n", None)))
     if od_res is not None:
         c5 = od_res._crit['5%']
         # BUG-0055. El titular decía «→ considerar d+1 ✗» en negrita y tres
@@ -2928,6 +2978,10 @@ def describe_formal_tests(model, run_meg: bool = True,
                      "de integración (testigo θ⁰=+0.85, H₀: θ=1, ley s=1)")
         lines.append(f"- θ̂={od_res.coef_free:+.4f}, LR={od_res.lr:.3f} "
                      f"(crít 5%={c5:.2f}) → {verdict}")
+        contrastes.append(_fila_contraste(
+            "DCD sobrediferenciación", "H₀: θ=1 (testigo θ⁰=+0.85, ley s=1)",
+            od_res.lr, verdict, crit=od_res._crit,
+            estimacion=od_res.coef_free, n=getattr(od_res, "n", None)))
         # QUÉ QUEDA EN EL CANDIDATO — BUG-0215. El testigo se estima sobre
         # ∇^(d+1) con el AR del modelo base DENTRO (reestimado), su MA regular
         # sustituido por el testigo y sin media. Así que θ̂ es la persistencia
@@ -3062,6 +3116,15 @@ def describe_formal_tests(model, run_meg: bool = True,
                        "  → el AR ampliado mejora, pero no con una raíz en f=0."),
                     "  ⚠ **No adoptes este modelo.** Existe para poder preguntar.",
                 ]
+                contrastes.append(_fila_contraste(
+                    "Shin-Fuller (sobreajuste)", "H₀: ρ=1 sobre el AR(p+1)",
+                    None,
+                    "sin Φ̂₁ᵤ: la raíz real recuperada es negativa; el lado AR "
+                    "no apoya d+1", nombre="Φ̂₁ᵤ",
+                    estimacion=sf_sobre.phi_real,
+                    p_original=sf_sobre.p_original,
+                    p_ampliado=sf_sobre.p_ampliado,
+                    delta_aic=sf_sobre.delta_aic))
             elif sf_sobre is not None and sf_sobre.convergido:
                 _s = sf_sobre.sf
                 _v = ("estacionario ✓ — d basta por el lado AR" if _s.stationary
@@ -3086,6 +3149,16 @@ def describe_formal_tests(model, run_meg: bool = True,
                     "raíz unitaria. Con esto el par queda recuperado: DCD por el "
                     "lado MA, y este contraste por el lado AR.",
                 ]
+                contrastes.append(_fila_contraste(
+                    "Shin-Fuller (sobreajuste)",
+                    f"H₀: ρ≈1−4/n={_s.phi_null:.4f} sobre el AR(p+1)",
+                    _s.phi_1u, _v, nombre="Φ̂₁ᵤ",
+                    crit={"10%": _s.crit_10pct, "5%": _s.crit_5pct,
+                          "1%": _s.crit_1pct},
+                    gl=_s.df, n=_s.n, estimacion=sf_sobre.phi_real,
+                    p_original=sf_sobre.p_original,
+                    p_ampliado=sf_sobre.p_ampliado,
+                    delta_aic=sf_sobre.delta_aic))
 
     # BUG-0045: el lado `d−1`. Shin-Fuller y el DCD de sobrediferenciación
     # miran los DOS hacia arriba —«¿basta d, o hace falta d+1?»— y ninguno
@@ -3099,6 +3172,11 @@ def describe_formal_tests(model, run_meg: bool = True,
         lines.append("\n**DCD sub-diferenciación regular** — ¿sobraba la ÚLTIMA "
                      "diferencia? (H₀: θ=1, ley s=1)")
         lines.append(f"- {_texto_subdif(ud_res)}")
+        contrastes.append(_fila_contraste(
+            "DCD subdiferenciación", "H₀: θ=1 (ley s=1)", ud_res.lr,
+            _texto_subdif(ud_res), crit=ud_res._crit,
+            estimacion=ud_res.coef_free,
+            n=getattr(ud_res, "n", None), estado=ud_estado))
         if getattr(ud_res, "testigo", ""):
             lines.append(f"  ℹ Testigo: {ud_res.testigo}.")
         if ud_res.phi_restringido is not None and ud_res.calculable:
@@ -3379,6 +3457,16 @@ def describe_formal_tests(model, run_meg: bool = True,
                 sf1_txt = (f"Φ̂₁ᵤ={sf1.phi_1u:.3f} (crít 5%={sf1.crit_5pct:.2f}), "
                            + ("ρ<1: con d−1 basta"
                               if sf1.stationary else "no rechaza ρ=1: hace falta la ∇"))
+                contrastes.append(_fila_contraste(
+                    "Shin-Fuller (modelo en d−1)",
+                    f"H₀: ρ≈1−4/n={sf1.phi_null:.4f}", sf1.phi_1u,
+                    "ρ<1: con d−1 basta" if sf1.stationary
+                    else "no rechaza ρ=1: hace falta la ∇",
+                    nombre="Φ̂₁ᵤ",
+                    crit={"10%": sf1.crit_10pct, "5%": sf1.crit_5pct,
+                          "1%": sf1.crit_1pct},
+                    gl=sf1.df, n=sf1.n, estimacion=sf1.phi_dominant,
+                    phi=list(sf1.phi_free)))
             except Exception as _e1:
                 sf1_lado = None
                 _so1 = (_try(lambda: shin_fuller_sobreajuste(modelo_d_menos_1), None)
@@ -3447,6 +3535,10 @@ def describe_formal_tests(model, run_meg: bool = True,
             verdict = "Invertible ✓" if r.lr >= c5 else "No invertible ✗"
             lines.append(f"- Factor {r.factor_index+1}: coef={r.coef_free:+.4f}, "
                          f"LR={r.lr:.3f} (crít 5%={c5:.2f}) → {verdict}")
+            contrastes.append(_fila_contraste(
+                "DCD_f", "H₀: λ₂=−1", r.lr, verdict, crit=r._crit,
+                factor=r.factor_index + 1, frecuencia=r.freq,
+                estimacion=r.coef_free, n=getattr(r, "n", None)))
 
     # RV
     if rv_res:
@@ -3455,6 +3547,13 @@ def describe_formal_tests(model, run_meg: bool = True,
             verdict = "No rechaza ✓" if r.pvalue >= 0.05 else "Rechaza ✗"
             lines.append(f"- f̂={r.freq_estimated:.3f}, H₀:f={r.freq_null}: "
                          f"LR={r.lr:.3f}, p={r.pvalue:.4f} → {verdict}")
+            # El RV no se lee contra un crítico tabulado sino por su p-valor,
+            # χ²(1): `critico` queda vacío y lo que consta es el p.
+            contrastes.append(_fila_contraste(
+                "RV", f"H₀: f={r.freq_null}", r.lr, verdict, gl=1,
+                p_valor=r.pvalue, factor=r.ar_factor_index + 1,
+                frecuencia=r.freq_null, estimacion=r.freq_estimated,
+                modulo=r.rho))
 
     # MEG
     stochastic_freqs = []
@@ -3463,11 +3562,24 @@ def describe_formal_tests(model, run_meg: bool = True,
                      "(crít. DCD_f Monte Carlo, s=2 dependiente de n en frecuencias "
                      "interiores; s=1 en Nyquist)")
         for r in meg_res:
+            _h0_meg = ("H₀: testigo MA_f no invertible (la raíz unitaria "
+                       "estacional se cancela: estacionalidad determinista)")
             if r.skipped:
                 lines.append(f"- freq={r.freq}: ⚠ **sin contrastar** — {r.reason}")
+                contrastes.append(_fila_contraste(
+                    "MEG", _h0_meg, None, f"sin contrastar — {r.reason}",
+                    frecuencia=r.freq, estado=r.status))
             elif r.dcd_result is None:
                 lines.append(f"- freq={r.freq}: {r.status}")
+                contrastes.append(_fila_contraste(
+                    "MEG", _h0_meg, None, r.status,
+                    frecuencia=r.freq, estado=r.status))
             else:
+                contrastes.append(_fila_contraste(
+                    "MEG", _h0_meg, r.dcd_result.lr, r.status,
+                    crit=r.dcd_result._crit, frecuencia=r.freq,
+                    estimacion=r.coef_ma_f,
+                    n=getattr(r.dcd_result, "n", None), estado=r.status))
                 c5 = r.dcd_result._crit['5%']
                 lines.append(
                     f"- freq={r.freq}: coef={r.coef_ma_f:.4f}, "
@@ -3774,6 +3886,12 @@ def describe_formal_tests(model, run_meg: bool = True,
             "overdiff_no_calculable": (od_nc.motivo_no_calculable or "LR no finito"
                                        if od_nc is not None else None),
             "par_d_menos_1": par_cruzado,                       # BUG-0235
+            # Lo que el guion guarda de esta corrida: una fila por contraste
+            # ejecutado. `modelo_adecuado` va en cada una porque una cifra
+            # leída fuera de su etapa (BUG-0025) no vale lo mismo, y quien la
+            # lea suelta tiene que saberlo.
+            "contrastes": [dict(c, modelo_adecuado=not _dg_fallos)
+                           for c in contrastes],
         },
     )
 

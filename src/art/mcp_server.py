@@ -842,6 +842,11 @@ El guion se escribe SOLO en cada estimación. No hay que pedirlo.
   guion_abandon(...)            marca un callejón con su razón; poda en cascada.
   guion_adopt(guion, N, why=…)  marca ✓ el modelo ADOPTADO, con su razón, sin
                                 duplicarlo (no lo reinscribas con record_version).
+                                Los estadísticos de formal_tests y de
+                                ar_factorization los REGISTRA la herramienta en
+                                la entrada (`contrastes`, `factorizacion`): la
+                                razón no tiene que repetirlos, y no puede
+                                contradecirlos.
   guion_annotate(guion, N, campo, texto)
                                 AÑADE a una entrada ya escrita (problemas que se
                                 vieron después, la razón que faltó). No pisa.
@@ -4440,13 +4445,71 @@ def overparameterization_analysis(inp_path: str, threshold: float = 0.7) -> list
 
 
 # ---------------------------------------------------------------------------
+# Los resultados de un contraste, AL GUION — sin pasar por el asistente
+# ---------------------------------------------------------------------------
+
+def _resultados_al_guion(inp_path: str, model, guion_path: str, campo: str,
+                         filas: list, que: str) -> str:
+    """Añade `filas` al campo `campo` de la entrada del guion que ES este modelo.
+
+    POR QUÉ LO HACE LA HERRAMIENTA. Los estadísticos se imprimían al asistente
+    y al guion llegaba lo que éste escribiera después: «d=1 confirmado por
+    Shin-Fuller y DCD». El veredicto sin la cifra — y el caso de la serie, que
+    se escribe desde el guion, tiene que dar cada contraste con su hipótesis,
+    su estadístico y su crítico. Lo que se copia a mano se copia mal o no se
+    copia; lo que escribe quien lo calculó, no.
+
+    DÓNDE. El guion es el que se pasa, o el derivado de la carpeta del modelo
+    (`_derive_guion_path`), como en el resto de herramientas. La entrada se
+    busca por la HUELLA del `.pre` (`guion.entradas_del_modelo`), no por el
+    nombre del fichero.
+
+    NUNCA HACE FALLAR AL LLAMANTE: el contraste ya está hecho y enseñado, y un
+    guion que no se puede abrir no es razón para perderlo. Devuelve UNA línea
+    que dice lo que pasó —registrado, y dónde; o no registrado, y por qué—,
+    porque un registro que falla en silencio es un registro que se da por
+    hecho.
+    """
+    try:
+        from art.guion import (load_guion, save_guion, entradas_del_modelo,
+                               registra_resultados, version_instrumento)
+        if not filas:
+            return ""
+        gp = os.path.expanduser(guion_path or _derive_guion_path(inp_path, model))
+        if not os.path.exists(gp):
+            return (f"ℹ {que} sin registrar: no hay guion"
+                    + (f" en `{gp}`." if guion_path else
+                       " (pasa `guion_path` para que queden en la entrada del "
+                       "modelo)."))
+        g = load_guion(gp)
+        es = entradas_del_modelo(g, inp_path)
+        if not es:
+            return (f"ℹ {que} sin registrar: este modelo no es una entrada de "
+                    f"`{os.path.basename(gp)}` (regístralo y repite la llamada "
+                    "si deben constar).")
+        n = registra_resultados(es, campo, filas,
+                                instrumento=version_instrumento())
+        save_guion(g, gp)
+        return (f"✓ {que} registrados en el guion: "
+                + ", ".join(f"v{e.version} «{e.name}»" for e in es)
+                + f", campo `{campo}`, corrida {n} ({len(filas)} fila(s)). "
+                "No hace falta copiarlos; la razón que escribas no puede "
+                "contradecirlos.")
+    except Exception as e:
+        _warn(f"registro de `{campo}` en el guion", e)
+        return (f"⚠ {que} SIN registrar en el guion "
+                f"({type(e).__name__}: {e}).")
+
+
+# ---------------------------------------------------------------------------
 # Tool: Formal tests
 # ---------------------------------------------------------------------------
 
 @mcp.tool()
 def formal_tests(inp_path: str, run_meg: bool = True,
                  subdiferenciacion: bool = False,
-                 modelo_d_menos_1: str | None = None) -> list:
+                 modelo_d_menos_1: str | None = None,
+                 guion_path: str = "") -> list:
     """
     Run formal hypothesis tests on a fitted model.
 
@@ -4545,6 +4608,11 @@ def formal_tests(inp_path: str, run_meg: bool = True,
                tabla de verdad. Es la forma de mirar un modelo en d=2 —desde d=2
                no se contrasta una tercera diferencia—. Implica
                `subdiferenciacion=True`.
+    guion_path : guion.json de la serie (si se omite, el de la carpeta del
+               modelo). Si el modelo es una entrada del guion, cada contraste
+               ejecutado queda REGISTRADO en su campo `contrastes` —hipótesis,
+               estadístico, crítico y veredicto, fechados; repetir AÑADE otra
+               corrida—. No los copies a mano: la última línea dice si constan.
     """
     try:
         from mcp.types import TextContent
@@ -4580,13 +4648,21 @@ def formal_tests(inp_path: str, run_meg: bool = True,
         bloques.append(desc.summary)
         if desc.recommendation:
             bloques.append("---\n" + desc.recommendation)
+        # Los números, al guion: los escribe quien los calculó (ver
+        # `_resultados_al_guion`). Va lo último y no puede tumbar el informe.
+        nota = _resultados_al_guion(inp_path, m, guion_path, "contrastes",
+                                    desc.data.get("contrastes") or [],
+                                    "Contrastes")
+        if nota:
+            bloques.append(nota)
         return [TextContent(type="text", text="\n\n".join(bloques))]
     except Exception as e:
         return _err(traceback.format_exc())
 
 
 @mcp.tool()
-def ar_factorization(inp_path: str, sper: int = 0) -> list:
+def ar_factorization(inp_path: str, sper: int = 0,
+                     guion_path: str = "") -> list:
     """
     Factorize the estimated AR operator(s) of a fitted model and identify
     candidate seasonal AR_f factors.
@@ -4612,6 +4688,10 @@ def ar_factorization(inp_path: str, sper: int = 0) -> list:
     ----------
     inp_path : path to .inp or .pre file (fitted model)
     sper     : seasonal period; 0 (default) uses the series frequency
+    guion_path : guion.json de la serie (si se omite, el de la carpeta del
+               modelo). Si el modelo es una entrada del guion, los factores
+               quedan REGISTRADOS en su campo `factorizacion` —módulo,
+               amortiguamiento, periodo y sus SE, fechados; repetir AÑADE—.
     """
     try:
         import numpy as np
@@ -4646,6 +4726,9 @@ def ar_factorization(inp_path: str, sper: int = 0) -> list:
             cov_full = None
         idx = n_omega + n_delta
         blocks = []
+        # Lo mismo que se imprime, en forma de datos para el guion: una fila
+        # por factor real o complejo (ver `_resultados_al_guion`).
+        filas = []
         for k, factor in enumerate(factors):
             free = (m.ar_free[k] if m.ar_free and k < len(m.ar_free)
                     else [True] * len(factor))
@@ -4658,6 +4741,15 @@ def ar_factorization(inp_path: str, sper: int = 0) -> list:
             if len(coefs) < 2:
                 blocks.append(f"AR factor #{k}: first-order (1 - {coefs[0]:.5f} B) "
                               f"-- real root, no seasonal factor.")
+                _a1 = coefs[0]
+                # El AR(1) fijado en cero que hay cuando no hay ARMA
+                # (fue/BUG-0013) no es un factor: no se registra.
+                if not free[0] and _a1 == 0.0:
+                    continue
+                filas.append({
+                    "factor_ar": k, "orden": 1, "tipo": "real", "a1": _a1,
+                    "raiz": (1.0 / _a1 if _a1 else None),
+                    "modulo": (abs(1.0 / _a1) if _a1 else None)})
                 continue
             # 2x2 coefficient covariance for a directly-estimated AR(2) whose two
             # coefs are both free — enables d ± SE and per ± SE via the delta method.
@@ -4668,6 +4760,20 @@ def ar_factorization(inp_path: str, sper: int = 0) -> list:
                 fcov = cov_full[np.ix_(coef_idx, coef_idx)]
             fac = factor_ar(coefs, sper=s, cov=fcov)
             blocks.append(f"AR factor #{k} (order {len(coefs)}):\n" + describe(fac))
+            for _r in fac.real:
+                filas.append({
+                    "factor_ar": k, "orden": len(coefs), "tipo": "real",
+                    "a1": _r.a1, "raiz": _r.root, "modulo": _r.modulus})
+            for _c in fac.complex:
+                filas.append({
+                    "factor_ar": k, "orden": len(coefs), "tipo": "complejo",
+                    "a1": _c.a1, "a2": _c.a2, "modulo": _c.root_modulus,
+                    "amortiguamiento": _c.r, "se_amortiguamiento": _c.se_r,
+                    "frecuencia": _c.omega / (2.0 * np.pi),
+                    "armonico": _c.harmonic, "periodo": _c.period,
+                    "se_periodo": _c.se_period, "semivida": _c.half_life,
+                    "sper": s, "candidato_ar_f": bool(_c.is_arf_candidate),
+                    "cerca_de_raiz_unitaria": bool(_c.near_unit_root)})
         # ¿PARECE ESTO UN OPERADOR EN B^s? Y si lo parece, decirlo con la
         # advertencia de que PARECERLO NO ES SERLO.
         #
@@ -4724,6 +4830,10 @@ def ar_factorization(inp_path: str, sper: int = 0) -> list:
                              + aviso_covarianza(getattr(m, "_result", None))
                              + "\n\nLos factores y sus d/frecuencia/periodo que siguen "
                                "son correctos; lo que falta son los ±.")
+        nota = _resultados_al_guion(inp_path, m, guion_path, "factorizacion",
+                                    filas, "Factores del AR")
+        if nota:
+            blocks.append(nota)
         from mcp.types import TextContent
         return [TextContent(type="text", text="\n\n".join(blocks))]
     except Exception:

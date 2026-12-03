@@ -6,6 +6,20 @@ the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 
 ## art-tseries — unreleased
 
+**The guion keeps the numbers of the formal tests, written by the tool.**
+`formal_tests` printed each statistic and its critical value to the assistant,
+and what reached the guion was the assistant's prose: the verdict without the
+figure. When the model is an entry of the guion (`guion_path`, or the guion in
+the model's folder; the entry is matched by the fingerprint of its `.pre`), each
+test actually run is now recorded in the entry's new field `contrastes`:
+`contraste`, `hipotesis`, `estadistico`, `critico` (5 %) and `criticos`,
+`veredicto`, `fecha`, and `gl` / `factor` / `frecuencia` where they apply.
+`ar_factorization` records its factors the same way in `factorizacion`
+(modulus, damping, period and their SE). Append-only: a second run adds a new
+dated `corrida`. A model that is not in the guion records nothing and the tool
+says so in one line; guiones written before these fields load as before. No
+computation changes. `guion.entradas_del_modelo`, `guion.registra_resultados`.
+
 **With d = 2 and an isolated extreme the tools say there is no step
 configuration instead of raising (BUG-0270).** `guided_intervention` (Call 2)
 and `incident_configurations` returned a Python traceback (`max() iterable
