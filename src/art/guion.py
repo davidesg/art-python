@@ -84,6 +84,11 @@ def cifra(v, fmt: str = ".2f", ausente: str = "—") -> str:
         return ausente
 
 
+#: Los campos de una entrada que escribe la HERRAMIENTA con sus resultados, no
+#: el asistente con su prosa. Ver `GuionEntry.contrastes`.
+CAMPOS_DE_RESULTADOS = ("contrastes", "factorizacion")
+
+
 def _campos_conocidos(cls, d: dict[str, Any] | None) -> dict[str, Any]:
     """Los campos del dict que la clase entiende hoy, y sólo ésos.
 
@@ -349,6 +354,33 @@ class GuionEntry:
     # runs distintos.
     instrumento: str = ""
 
+    # ── LOS NÚMEROS DE LOS CONTRASTES, que antes se quedaban en la pantalla ──
+    # `formal_tests` imprimía el estadístico, su crítico y su veredicto AL
+    # ASISTENTE, y lo que llegaba al guion era la prosa de éste: «d=1
+    # confirmado por Shin-Fuller y DCD». El veredicto, sin la cifra que lo
+    # sostiene. Quien escribe después el caso de la serie tiene que dar cada
+    # contraste con su hipótesis, su estadístico y su crítico, y del guion no
+    # los podía sacar.
+    #
+    # `contrastes` es una lista de dicts, uno por contraste EJECUTADO, que
+    # escribe la propia herramienta (`registra_resultados`): nadie los copia a
+    # mano, así que no se pueden copiar mal. Cada uno lleva `contraste`,
+    # `hipotesis`, `estadistico`, `critico` (el del 5 %), `veredicto` y `fecha`,
+    # más lo que aplique (`gl`, `factor`, `frecuencia`, `criticos`…).
+    #
+    # SE AÑADE, NO SE SUSTITUYE, como todo en el guion (BUG-0058, BUG-0207):
+    # repetir los contrastes sobre la misma entrada deja las dos corridas, cada
+    # una con su fecha y su número de `corrida`. Lo que se midió entonces es el
+    # registro de lo que se sabía entonces.
+    #
+    # `factorizacion` es lo mismo para `ar_factorization`: las raíces del AR
+    # con su módulo, su amortiguamiento, su periodo y sus errores típicos.
+    #
+    # Las dos llevan valor por defecto: un guion anterior a estos campos se lee
+    # con las listas vacías, que es la verdad sobre él —no consta—.
+    contrastes: list[dict[str, Any]] = field(default_factory=list)
+    factorizacion: list[dict[str, Any]] = field(default_factory=list)
+
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         return d
@@ -356,6 +388,11 @@ class GuionEntry:
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "GuionEntry":
         d = _campos_conocidos(cls, d)
+        # Un `null` escrito a mano, o por otro programa, se lee como «no
+        # consta»: la lista vacía, no un None que reviente al añadir.
+        for _c in CAMPOS_DE_RESULTADOS:
+            if _c in d and not isinstance(d[_c], list):
+                d[_c] = []
         stats_d = d.pop("stats", None)
         # Un nodo de decisión no tiene diagnosis: no hay modelo que diagnosticar.
         stats = GuionStats(**_campos_conocidos(GuionStats, stats_d)) if stats_d else None
@@ -796,6 +833,99 @@ def annotate(guion: "Guion", version: int, campo: str, texto: str) -> str:
     previo = (getattr(e, c) or "").strip()
     setattr(e, c, f"{previo}\n{linea}" if previo else linea)
     return c
+
+
+def entradas_del_modelo(guion: "Guion", inp_path: str) -> list["GuionEntry"]:
+    """Las entradas del guion que SON el modelo de ese `.inp`/`.pre`.
+
+    Se empareja como en `infer_parent` (BUG-0175): la ruta sólo SELECCIONA
+    candidatos y quien decide es la huella. Una entrada cuyo `pre_sha` coincide
+    con el del `.pre` que hay hoy en disco es ese modelo, se llame como se
+    llame el fichero. Una homónima cuya huella NO cuadra no lo es: el fichero
+    se reescribió después de registrarla, y colgarle los contrastes de otro
+    modelo sería peor que no registrarlos. Sólo cuando la entrada no guarda
+    huella —guiones anteriores al campo— se acepta por ruta, que es lo único
+    que hay.
+
+    Devuelve TODAS las que cuadran, no la primera: un re-registro (BUG-0176)
+    es el mismo modelo inscrito otra vez, y quien lea el guion puede mirar
+    cualquiera de las dos. Lista vacía si el modelo no está.
+    """
+    sha = sha_del_fichero(pre_hermano(inp_path))
+    objetivo = os.path.splitext(
+        os.path.abspath(os.path.expanduser(inp_path or "")))[0]
+    hallados = []
+    for e in guion.entries:
+        if e.is_node:
+            continue
+        if e.pre_sha:
+            if sha and e.pre_sha == sha:
+                hallados.append(e)
+        elif e.inp_path and os.path.splitext(
+                os.path.abspath(os.path.expanduser(e.inp_path)))[0] == objetivo:
+            hallados.append(e)
+    return hallados
+
+
+def _json_seguro(v):
+    """Un valor que `json` escribe y cualquier lector lee.
+
+    Los resultados traen floats de numpy y, de vez en cuando, un LR de −inf
+    (un ajuste que falló, BUG-0232). `json.dump` escribiría `-Infinity`, que no
+    es JSON y revienta en el lector del caso. Lo que no es finito se guarda
+    como `null`: no consta, y el `veredicto` dice por qué.
+    """
+    import math
+    if isinstance(v, dict):
+        return {str(k): _json_seguro(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_json_seguro(x) for x in v]
+    if v is None or isinstance(v, (str, bool, int)):
+        return v
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    if not math.isfinite(f):
+        return None
+    return int(f) if hasattr(v, "dtype") and "int" in str(v.dtype) else f
+
+
+def registra_resultados(entradas: list["GuionEntry"], campo: str,
+                        resultados: list[dict[str, Any]],
+                        instrumento: str = "") -> int:
+    """Añade a `campo` de cada entrada los resultados de UNA corrida.
+
+    AÑADE, no sustituye (ver `annotate`, BUG-0058): los de corridas anteriores
+    se quedan como están y los nuevos van detrás, con la `fecha` de ahora y un
+    número de `corrida` que los agrupa —dos corridas del mismo día se
+    distinguen por él y por la hora—. `instrumento` es la versión de art que
+    los calculó: un contraste se relee sabiendo con qué se hizo.
+
+    Devuelve el número de corrida. No guarda el guion: eso es del llamante.
+    """
+    from datetime import datetime
+    if campo not in CAMPOS_DE_RESULTADOS:
+        raise ValueError(
+            "campo de resultados desconocido: «" + str(campo) + "». Valen: "
+            + ", ".join(CAMPOS_DE_RESULTADOS) + ".")
+    fecha = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    corrida = 0
+    for e in entradas:
+        previos = list(getattr(e, campo) or [])
+        n = 1 + max((int(r.get("corrida") or 0) for r in previos
+                     if isinstance(r, dict)), default=0)
+        corrida = max(corrida, n)
+        nuevos = []
+        for r in resultados:
+            fila = _json_seguro(dict(r))
+            fila["fecha"] = fecha
+            fila["corrida"] = n
+            if instrumento:
+                fila["instrumento"] = instrumento
+            nuevos.append(fila)
+        setattr(e, campo, previos + nuevos)
+    return corrida
 
 
 def q_salvedades(stats: "GuionStats | None") -> list[tuple[int, float]]:
