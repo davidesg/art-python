@@ -850,6 +850,17 @@ El guion se escribe SOLO en cada estimación. No hay que pedirlo.
   guion_annotate(guion, N, campo, texto)
                                 AÑADE a una entrada ya escrita (problemas que se
                                 vieron después, la razón que faltó). No pisa.
+  guion_replicar(guion)         COMPLETA el registro reestimando. Un guion
+                                antiguo —o uno con modelos sobre los que nadie
+                                corrió los contrastes— se pasa por aquí ANTES de
+                                escribir su caso: estima OTRA VEZ cada modelo
+                                desde su .inp (el punto de partida, no el
+                                óptimo), comprueba que ℓ, σ̂ₐ y los parámetros
+                                del .pre registrado no se mueven, y deja en la
+                                entrada sus `contrastes` y su `factorizacion`.
+                                No reescribe los ficheros. Lo que no se puede
+                                replicar lo dice, con el motivo, y no lo
+                                registra.
   guion_diff(a, b)              compara DOS recorridos nodo a nodo. Es lo que
                                 hace comparables dos análisis en vez de dos
                                 listas parecidas.
@@ -4660,6 +4671,106 @@ def formal_tests(inp_path: str, run_meg: bool = True,
         return _err(traceback.format_exc())
 
 
+def _factores_del_ar(ts, m, sper: int = 0):
+    """Los factores del AR regular de un modelo ESTIMADO, calculados UNA vez.
+
+    Es el cuerpo de `ar_factorization`, sacado tal cual para que lo llamen dos:
+    la herramienta, que lo imprime y lo registra, y `guion_replicar`, que lo
+    recupera para los modelos de un guion sobre los que nadie la corrió. Si la
+    cuenta viviera en los dos sitios, el día que una se corrigiese el guion
+    tendría factores de dos instrumentos distintos con el mismo nombre.
+
+    Devuelve `(blocks, filas, cov_degenerada, s)`:
+      blocks          el texto de cada factor, como se imprime;
+      filas           lo mismo en forma de datos, una por factor real o
+                      complejo: lo que va al campo `factorizacion` del guion;
+      cov_degenerada  True si no hay errores típicos que dar (BUG-0027);
+      s               el periodo estacional que se usó.
+    Sin AR regular, `blocks` y `filas` vienen vacíos: no hay nada que factorizar.
+    """
+    import numpy as np
+    from art.roots import factor_ar, describe
+
+    s = int(sper) or int(getattr(ts, "freq", 12))
+    factors = m.ar or []
+    if not factors:
+        return [], [], False, s
+    # Reconstruct the fitted coefficients per AR factor: free values come from
+    # model.params (ordering: omega, delta, AR regular, ...), fixed from model.ar.
+    n_omega = sum(sum(itv.omega_free) for itv in (m.interventions or []))
+    n_delta = sum(sum(itv.delta_free) for itv in (m.interventions or []))
+    params = np.asarray(m.params, dtype=float)
+    # Full parameter covariance (npar x npar, aligned with m.params), used to
+    # attach delta-method SEs to directly-estimated AR(2) factors (BUG-0004).
+    cov_full = None
+    try:
+        cov_full = np.asarray(m._result.cov_matrix, dtype=float)
+        if cov_full.ndim == 1:
+            kk = int(round(cov_full.size ** 0.5))
+            cov_full = cov_full.reshape(kk, kk)
+    except Exception:
+        cov_full = None
+    # BUG-0027: con la semilla EXACTAMENTE en el óptimo el optimizador para en
+    # niter=0 y la covarianza que vuelve es la semilla del BFGS (c·I), no el
+    # hessiano. Los ± del método delta que saldrían de ahí son ficción — y una
+    # ficción creíble, porque el valor es pequeño. Mejor no darlos.
+    from art.diagnosis import covariance_is_degenerate
+    _cov_degenerada = covariance_is_degenerate(getattr(m, "_result", None))
+    if _cov_degenerada:
+        cov_full = None
+    idx = n_omega + n_delta
+    blocks = []
+    # Lo mismo que se imprime, en forma de datos para el guion: una fila
+    # por factor real o complejo (ver `_resultados_al_guion`).
+    filas = []
+    for k, factor in enumerate(factors):
+        free = (m.ar_free[k] if m.ar_free and k < len(m.ar_free)
+                else [True] * len(factor))
+        coefs, coef_idx = [], []
+        for j in range(len(factor)):
+            if free[j]:
+                coefs.append(float(params[idx])); coef_idx.append(idx); idx += 1
+            else:
+                coefs.append(float(factor[j])); coef_idx.append(None)
+        if len(coefs) < 2:
+            blocks.append(f"AR factor #{k}: first-order (1 - {coefs[0]:.5f} B) "
+                          f"-- real root, no seasonal factor.")
+            _a1 = coefs[0]
+            # El AR(1) fijado en cero que hay cuando no hay ARMA
+            # (fue/BUG-0013) no es un factor: no se registra.
+            if not free[0] and _a1 == 0.0:
+                continue
+            filas.append({
+                "factor_ar": k, "orden": 1, "tipo": "real", "a1": _a1,
+                "raiz": (1.0 / _a1 if _a1 else None),
+                "modulo": (abs(1.0 / _a1) if _a1 else None)})
+            continue
+        # 2x2 coefficient covariance for a directly-estimated AR(2) whose two
+        # coefs are both free — enables d ± SE and per ± SE via the delta method.
+        fcov = None
+        if (len(coefs) == 2 and cov_full is not None
+                and coef_idx[0] is not None and coef_idx[1] is not None
+                and max(coef_idx) < cov_full.shape[0]):
+            fcov = cov_full[np.ix_(coef_idx, coef_idx)]
+        fac = factor_ar(coefs, sper=s, cov=fcov)
+        blocks.append(f"AR factor #{k} (order {len(coefs)}):\n" + describe(fac))
+        for _r in fac.real:
+            filas.append({
+                "factor_ar": k, "orden": len(coefs), "tipo": "real",
+                "a1": _r.a1, "raiz": _r.root, "modulo": _r.modulus})
+        for _c in fac.complex:
+            filas.append({
+                "factor_ar": k, "orden": len(coefs), "tipo": "complejo",
+                "a1": _c.a1, "a2": _c.a2, "modulo": _c.root_modulus,
+                "amortiguamiento": _c.r, "se_amortiguamiento": _c.se_r,
+                "frecuencia": _c.omega / (2.0 * np.pi),
+                "armonico": _c.harmonic, "periodo": _c.period,
+                "se_periodo": _c.se_period, "semivida": _c.half_life,
+                "sper": s, "candidato_ar_f": bool(_c.is_arf_candidate),
+                "cerca_de_raiz_unitaria": bool(_c.near_unit_root)})
+    return blocks, filas, _cov_degenerada, s
+
+
 @mcp.tool()
 def ar_factorization(inp_path: str, sper: int = 0,
                      guion_path: str = "") -> list:
@@ -4695,85 +4806,12 @@ def ar_factorization(inp_path: str, sper: int = 0,
     """
     try:
         import numpy as np
-        from art.roots import factor_ar, describe
+        from art.diagnosis import aviso_covarianza
         ts, m = _load_fitted(inp_path)
-        s = int(sper) or int(getattr(ts, "freq", 12))
         factors = m.ar or []
         if not factors:
             return _result("The model has no regular AR operator to factorize.")
-        # Reconstruct the fitted coefficients per AR factor: free values come from
-        # model.params (ordering: omega, delta, AR regular, ...), fixed from model.ar.
-        n_omega = sum(sum(itv.omega_free) for itv in (m.interventions or []))
-        n_delta = sum(sum(itv.delta_free) for itv in (m.interventions or []))
-        params = np.asarray(m.params, dtype=float)
-        # Full parameter covariance (npar x npar, aligned with m.params), used to
-        # attach delta-method SEs to directly-estimated AR(2) factors (BUG-0004).
-        cov_full = None
-        try:
-            cov_full = np.asarray(m._result.cov_matrix, dtype=float)
-            if cov_full.ndim == 1:
-                kk = int(round(cov_full.size ** 0.5))
-                cov_full = cov_full.reshape(kk, kk)
-        except Exception:
-            cov_full = None
-        # BUG-0027: con la semilla EXACTAMENTE en el óptimo el optimizador para en
-        # niter=0 y la covarianza que vuelve es la semilla del BFGS (c·I), no el
-        # hessiano. Los ± del método delta que saldrían de ahí son ficción — y una
-        # ficción creíble, porque el valor es pequeño. Mejor no darlos.
-        from art.diagnosis import covariance_is_degenerate, aviso_covarianza
-        _cov_degenerada = covariance_is_degenerate(getattr(m, "_result", None))
-        if _cov_degenerada:
-            cov_full = None
-        idx = n_omega + n_delta
-        blocks = []
-        # Lo mismo que se imprime, en forma de datos para el guion: una fila
-        # por factor real o complejo (ver `_resultados_al_guion`).
-        filas = []
-        for k, factor in enumerate(factors):
-            free = (m.ar_free[k] if m.ar_free and k < len(m.ar_free)
-                    else [True] * len(factor))
-            coefs, coef_idx = [], []
-            for j in range(len(factor)):
-                if free[j]:
-                    coefs.append(float(params[idx])); coef_idx.append(idx); idx += 1
-                else:
-                    coefs.append(float(factor[j])); coef_idx.append(None)
-            if len(coefs) < 2:
-                blocks.append(f"AR factor #{k}: first-order (1 - {coefs[0]:.5f} B) "
-                              f"-- real root, no seasonal factor.")
-                _a1 = coefs[0]
-                # El AR(1) fijado en cero que hay cuando no hay ARMA
-                # (fue/BUG-0013) no es un factor: no se registra.
-                if not free[0] and _a1 == 0.0:
-                    continue
-                filas.append({
-                    "factor_ar": k, "orden": 1, "tipo": "real", "a1": _a1,
-                    "raiz": (1.0 / _a1 if _a1 else None),
-                    "modulo": (abs(1.0 / _a1) if _a1 else None)})
-                continue
-            # 2x2 coefficient covariance for a directly-estimated AR(2) whose two
-            # coefs are both free — enables d ± SE and per ± SE via the delta method.
-            fcov = None
-            if (len(coefs) == 2 and cov_full is not None
-                    and coef_idx[0] is not None and coef_idx[1] is not None
-                    and max(coef_idx) < cov_full.shape[0]):
-                fcov = cov_full[np.ix_(coef_idx, coef_idx)]
-            fac = factor_ar(coefs, sper=s, cov=fcov)
-            blocks.append(f"AR factor #{k} (order {len(coefs)}):\n" + describe(fac))
-            for _r in fac.real:
-                filas.append({
-                    "factor_ar": k, "orden": len(coefs), "tipo": "real",
-                    "a1": _r.a1, "raiz": _r.root, "modulo": _r.modulus})
-            for _c in fac.complex:
-                filas.append({
-                    "factor_ar": k, "orden": len(coefs), "tipo": "complejo",
-                    "a1": _c.a1, "a2": _c.a2, "modulo": _c.root_modulus,
-                    "amortiguamiento": _c.r, "se_amortiguamiento": _c.se_r,
-                    "frecuencia": _c.omega / (2.0 * np.pi),
-                    "armonico": _c.harmonic, "periodo": _c.period,
-                    "se_periodo": _c.se_period, "semivida": _c.half_life,
-                    "sper": s, "candidato_ar_f": bool(_c.is_arf_candidate),
-                    "cerca_de_raiz_unitaria": bool(_c.near_unit_root)})
+        blocks, filas, _cov_degenerada, s = _factores_del_ar(ts, m, sper)
         # ¿PARECE ESTO UN OPERADOR EN B^s? Y si lo parece, decirlo con la
         # advertencia de que PARECERLO NO ES SERLO.
         #
@@ -9551,6 +9589,483 @@ def guion_annotate(guion_path: str, version: int, campo: str,
             f"v{e.version} ({e.name}) — **{c}** anotado:\n\n{valor}"))]
     except ValueError as e:
         return _err(str(e))
+    except Exception:
+        return _err(traceback.format_exc())
+
+
+# ---------------------------------------------------------------------------
+# Tool: replicar un guion — la evidencia se RECUPERA reestimando
+# ---------------------------------------------------------------------------
+
+#: Cuánto puede separarse la reestimación de lo registrado para seguir siendo
+#: EL MISMO modelo. «Los números no se mueven» necesita una cifra, y se toma la
+#: que ya usa un programa hermano de la suite para lo mismo: 1e-4 RELATIVO en
+#: la log-verosimilitud. σ̂ₐ sale del mismo óptimo y lleva la misma; el número
+#: de observaciones es un entero y tiene que ser idéntico.
+TOL_REPLICA_LOGLIK = 1e-4
+TOL_REPLICA_SIGMA = 1e-4
+#: Los parámetros se cotejan con los del `.pre` registrado, y un `.pre` guarda
+#: cada coeficiente ARMA libre con CUATRO decimales (`fue.report.write_pre`):
+#: el redondeo solo ya separa hasta 5e-5 una estimación de su propio `.pre`.
+#: La tolerancia es el doble de eso, sobre max(1, |θ|).
+TOL_REPLICA_PARAM = 1e-4
+
+#: Lo que se dice cuando no hubo `.inp` del que partir (ver `_replica_entrada`).
+NOTA_DESDE_EL_OPTIMO = ("desde el óptimo (.pre): los errores típicos son los "
+                        "de una corrida que parte del óptimo")
+
+
+def _fichero_de_la_entrada(e, carpeta: str, ext: str) -> str:
+    """El `.inp` o el `.pre` de una entrada del guion, o `""` si no está.
+
+    Se busca donde el convenio dice que está —la terna `.inp`/`.out`/`.pre`
+    comparte basename (BUG-0092)— y, si el guion viajó, por el mismo nombre en
+    la carpeta del guion: la evidencia viaja con él (`guion._resuelve_ruta`).
+    """
+    vistos = []
+    for ruta in (e.inp_path, getattr(e, "out_path", None)):
+        if not ruta:
+            continue
+        f = os.path.splitext(os.path.expanduser(ruta))[0] + ext
+        for cand in (f, os.path.join(
+                carpeta, os.path.basename(f.replace("\\", "/")))):
+            if cand not in vistos:
+                vistos.append(cand)
+    return next((c for c in vistos if os.path.isfile(c)), "")
+
+
+def _inp_no_es_el_de_la_entrada(spec_registrada, model) -> list[str]:
+    """En qué se aparta la ESPECIFICACIÓN de un `.inp` de la que la entrada
+    registró. Lista vacía: es la suya.
+
+    Un `.inp` no lleva huella en el guion —la lleva su `.pre`—, así que lo que
+    se compara es la estructura: λ, d, D, órdenes, banderas libre/fijo, media,
+    armónicos e intervenciones. Sólo las claves que la entrada GUARDA: una spec
+    antigua afirmaba menos cosas y no se le puede reprochar lo que no dijo.
+    `mu` no entra: es un VALOR, y en el registro es el estimado mientras que en
+    el `.inp` es la semilla.
+    """
+    from art.guion import _extract_spec
+    reg = dict(spec_registrada or {})
+    hoy = _extract_spec(model, float(getattr(model, "boxlam", 0.0) or 0.0))
+    difs = []
+    for k, v in hoy.items():
+        if k == "mu" or k not in reg:
+            continue
+        r = reg[k]
+        if k == "lam":
+            try:
+                iguales = abs(float(r) - float(v)) < 1e-9
+            except (TypeError, ValueError):
+                iguales = False
+        else:
+            iguales = (r == v)
+        if not iguales:
+            difs.append(k)
+    return difs
+
+
+def _parametros_del_pre(pre: str):
+    """Los parámetros libres que un `.pre` lleva escritos, en el orden de
+    `model.params`, con sus nombres. No estima: sólo lee.
+
+    Un `.pre` es su `.inp` con las estimaciones como valores iniciales, así
+    que el vector inicial del modelo que carga ES el óptimo registrado.
+    """
+    import fue
+    from fue.cast_us import _build_initial_x
+    _, mp = fue.load(pre)
+    x = [float(v) for v in _build_initial_x(mp)]
+    try:
+        from art.full_report import _param_names
+        nombres = list(_param_names(mp))
+    except Exception:
+        nombres = []
+    if len(nombres) != len(x):
+        nombres = [f"θ[{i + 1}]" for i in range(len(x))]
+    return x, nombres
+
+
+def _coteja_replica(stats, model, pre: str = "") -> tuple[bool, list[str], list[str]]:
+    """¿La reestimación da lo que está registrado?
+
+    Devuelve `(coincide, diferencias, cotejado)`. Se compara lo que CONSTA:
+
+      · ℓ y σ̂ₐ de la entrada, con su tolerancia relativa; la n, exacta;
+      · los parámetros estimados contra los del `.pre` registrado (`pre`), uno
+        a uno, y se dice CUÁLES se movieron.
+
+    Lo que no consta (`None` en guiones anteriores a BUG-0098 y BUG-0177, o un
+    `.pre` que ya no es el registrado) no se compara, y `cotejado` lo cuenta:
+    con la lista vacía no ha habido cotejo y no se puede afirmar una réplica.
+    """
+    import math
+    r = model._result
+    difs, cotejado = [], []
+    ll0 = getattr(stats, "loglik", None) if stats is not None else None
+    if ll0 is not None:
+        cotejado.append("ℓ")
+        ll1 = float(r.loglik)
+        if not (math.isfinite(ll1) and abs(ll1 - ll0)
+                <= TOL_REPLICA_LOGLIK * max(1.0, abs(ll0))):
+            difs.append(f"ℓ {ll0:.4f} → {ll1:.4f}")
+    sg0 = getattr(stats, "sigma_a", None) if stats is not None else None
+    if sg0:
+        cotejado.append("σ̂ₐ")
+        sg1 = math.sqrt(r.sigma2) if r.sigma2 and r.sigma2 > 0 else 0.0
+        if abs(sg1 - sg0) > TOL_REPLICA_SIGMA * abs(sg0):
+            difs.append(f"σ̂ₐ {sg0:.6g} → {sg1:.6g}")
+    n0 = getattr(stats, "nobs", None) if stats is not None else None
+    if n0 is not None:
+        cotejado.append("n")
+        n1 = len(model.series.data)
+        if int(n0) != int(n1):
+            difs.append(f"n {int(n0)} → {int(n1)}")
+    if pre:
+        cotejado.append("parámetros")
+        x0, nombres = _parametros_del_pre(pre)
+        x1 = [float(v) for v in model.params]
+        if len(x0) != len(x1):
+            difs.append(f"nº de parámetros {len(x0)} → {len(x1)}")
+        else:
+            movidos = [f"{nombres[i]} {a:.4f} → {b:.4f}"
+                       for i, (a, b) in enumerate(zip(x0, x1))
+                       if not (math.isfinite(b) and abs(b - a)
+                               <= TOL_REPLICA_PARAM * max(1.0, abs(a)))]
+            if movidos:
+                difs.append("parámetros: " + ", ".join(movidos[:6])
+                            + (f" y {len(movidos) - 6} más"
+                               if len(movidos) > 6 else ""))
+    return (not difs), difs, cotejado
+
+
+def _replica_entrada(e, carpeta: str, run_meg: bool, hechos: dict) -> dict:
+    """Replica UNA entrada de modelo. No toca el guion NI LOS FICHEROS del
+    análisis: estima en memoria y devuelve lo que halló.
+
+    REPLICAR ES VOLVER A ESTIMAR DESDE DONDE SE EMPEZÓ. Se parte del `.inp` de
+    la entrada —la especificación con sus valores iniciales— y no del `.pre`.
+    El `.pre` es el óptimo: arrancando en él la búsqueda puede no dar ni una
+    iteración y la matriz de varianzas puede no ser la adecuada (el hessiano
+    por diferencias finitas lo atenúa, no lo quita). Así que el `.pre` hace
+    aquí de TESTIGO —sus parámetros son lo que la reestimación tiene que
+    volver a dar— y no de punto de partida.
+
+    Sólo si el `.inp` falta, o ya no es el de la entrada (su especificación no
+    es la registrada), se parte del `.pre`, y se DICE (`NOTA_DESDE_EL_OPTIMO`).
+
+    `estado` es uno de tres, y sólo el primero trae filas que registrar:
+
+      replicado       la reestimación da los números de la entrada;
+      movido          se pudo reestimar y NO da lo registrado. Los contrastes
+                      serían los de OTRO modelo: no se corren;
+      no replicable   no hay de dónde partir —ni `.inp` suyo ni `.pre`
+                      registrado (BUG-0175)— o no hay con qué cotejar.
+
+    `hechos` evita estimar dos veces el mismo fichero: un re-registro
+    (BUG-0176) es el mismo modelo inscrito otra vez.
+    """
+    from art.guion import sha_del_fichero
+    res = {"version": e.version, "name": e.name, "estado": "no replicable",
+           "razon": "", "ll_reg": getattr(e.stats, "loglik", None),
+           "ll_hoy": None, "contrastes": [], "factorizacion": [], "notas": [],
+           "pre_sha": e.pre_sha, "partida": ""}
+    if not (e.inp_path or getattr(e, "out_path", None)):
+        res["razon"] = "la entrada no guarda la ruta de su modelo"
+        return res
+
+    # EL TESTIGO: el `.pre`, si es el que se registró. Con huella, decide la
+    # huella; sin ella —guiones anteriores al campo— vale la ruta, que es lo
+    # único que hay.
+    pre = _fichero_de_la_entrada(e, carpeta, ".pre")
+    if not pre:
+        sin_pre = "su `.pre` no está en disco"
+    elif e.pre_sha and sha_del_fichero(pre) != e.pre_sha:
+        sin_pre = ("su `.pre` se reescribió después de registrarla (la huella "
+                   "no cuadra)")
+        pre = ""
+    else:
+        sin_pre = ""
+
+    def _estima(ruta):
+        clave = (os.path.abspath(ruta), sha_del_fichero(ruta))
+        if clave not in hechos:
+            hechos[clave] = {"modelo": _load_fitted(ruta)}
+        return hechos[clave]
+
+    # EL PUNTO DE PARTIDA: el `.inp`, si está y es el de la entrada.
+    inp = _fichero_de_la_entrada(e, carpeta, ".inp")
+    h, sin_inp = None, ""
+    if not inp:
+        sin_inp = "su `.inp` no está en disco"
+    else:
+        try:
+            h = _estima(inp)
+            otra = _inp_no_es_el_de_la_entrada(e.spec, h["modelo"][1])
+            if otra:
+                h = None
+                sin_inp = ("su `.inp` ya no es el de la entrada (difiere en "
+                           + ", ".join(otra) + ")")
+        except Exception as ex:
+            _warn(f"estimación del .inp de v{e.version} en guion_replicar", ex)
+            h = None
+            sin_inp = (f"su `.inp` no se pudo estimar ({type(ex).__name__}: "
+                       + (str(ex).strip().splitlines() or [""])[0][:120] + ")")
+    if h is not None:
+        res["partida"] = "inp"
+    elif pre:
+        h = _estima(pre)
+        res["partida"] = "pre"
+        res["notas"].append(sin_inp + " → " + NOTA_DESDE_EL_OPTIMO)
+    else:
+        res["razon"] = sin_inp + "; " + sin_pre
+        return res
+
+    ts, m = h["modelo"]
+    res["ll_hoy"] = float(m._result.loglik)
+    coincide, difs, cotejado = _coteja_replica(e.stats, m, pre)
+    if not coincide:
+        res["estado"] = "movido"
+        res["razon"] = "; ".join(difs)
+        return res
+    if not ({"ℓ", "parámetros"} & set(cotejado)):
+        res["razon"] = ("la entrada no guarda ℓ y su `.pre` registrado no "
+                        "está: no hay con qué cotejar la reestimación")
+        return res
+    res["estado"] = "replicado"
+    if "parámetros" not in cotejado:
+        res["notas"].append("parámetros sin cotejar: " + sin_pre)
+    elif not e.pre_sha:
+        res["notas"].append("entrada sin huella: el `.pre` vale por su ruta")
+    if "ℓ" not in cotejado:
+        res["notas"].append("sin ℓ registrada: cotejado por los parámetros")
+    # Los contrastes y la factorización, SOBRE ESE AJUSTE y por las MISMAS
+    # funciones que usan `formal_tests` y `ar_factorization`. Cada una por
+    # separado: que falle una no es razón para perder la otra.
+    if "contrastes" not in h:
+        try:
+            from art.describe import describe_formal_tests
+            h["contrastes"] = list(describe_formal_tests(
+                m, run_meg=run_meg).data.get("contrastes") or [])
+        except Exception as ex:
+            _warn(f"contrastes de v{e.version} en guion_replicar", ex)
+            h["contrastes"] = []
+            h["error_contrastes"] = f"contrastes: {type(ex).__name__}: {ex}"
+        try:
+            h["factorizacion"] = list(_factores_del_ar(ts, m)[1])
+        except Exception as ex:
+            _warn(f"factorización de v{e.version} en guion_replicar", ex)
+            h["factorizacion"] = []
+            h["error_factorizacion"] = (
+                f"factorización: {type(ex).__name__}: {ex}")
+    res["contrastes"] = h["contrastes"]
+    res["factorizacion"] = h["factorizacion"]
+    res["notas"] += [h[k] for k in ("error_contrastes", "error_factorizacion")
+                     if k in h]
+    return res
+
+
+@mcp.tool()
+def guion_replicar(guion_path: str, versiones: list[int] | None = None,
+                   run_meg: bool = False,
+                   solo_adoptados: bool = False) -> list:
+    """
+    REPLICATE a guion: estimate each of its models AGAIN from its `.inp`, check
+    that the result is the one on record, and record in each entry the formal
+    tests and the AR factorisation that nobody ran on it.
+
+    PARA QUÉ. Documentar es el fundamento de la replicabilidad: si el guion y
+    sus ficheros existen, la evidencia tiene que poder RECUPERARSE estimando
+    otra vez. Un guion anterior a los campos `contrastes` y `factorizacion`
+    sólo tiene prosa —«d=1 confirmado por Shin-Fuller y DCD»—, y uno nuevo no
+    tiene las cifras de los modelos sobre los que nadie corrió `formal_tests`.
+    Pásalo por aquí ANTES de escribir el caso de la serie: una llamada, no una
+    por modelo.
+
+    QUÉ HACE con cada entrada de MODELO (los nodos de decisión no son modelos
+    y no se tocan):
+
+      1. ESTIMA OTRA VEZ DESDE EL `.inp` de la entrada: la especificación con
+         sus valores iniciales, que es de donde partió. NO desde el `.pre`: el
+         `.pre` es el óptimo, y arrancando en él la búsqueda puede no iterar y
+         la matriz de varianzas no ser la adecuada. Replicar es rehacer la
+         estimación desde su punto de partida. Se estima EN MEMORIA: los
+         `.inp`, `.pre` y `.out` del análisis no se reescriben.
+      2. COTEJA con lo registrado: ℓ y σ̂ₐ contra los `stats` de la entrada
+         (1e-4 relativo; la n, idéntica) y los parámetros estimados contra los
+         del `.pre` registrado —el que tiene la huella `pre_sha`— (1e-4 sobre
+         max(1, |θ|): un `.pre` guarda cuatro decimales). REPLICADO, o MOVIDO
+         diciendo qué se movió y cuánto. Si se movió no se registra nada: los
+         contrastes serían los de otro modelo.
+      3. Sobre ESE ajuste corre los contrastes formales y la factorización del
+         AR —las mismas funciones que `formal_tests` y `ar_factorization`— y
+         los AÑADE a la entrada como una `corrida` nueva, con su fecha, el
+         instrumento, `origen: "guion_replicar"` y `partida: "inp"`. No pisa
+         lo que hubiera. Lo que no aplica se calla: un modelo sin AR no tiene
+         factorización.
+
+    SI EL `.inp` FALTA, o ya no es el de la entrada (su especificación no es
+    la registrada), se parte del `.pre` registrado y la línea lo DICE: «desde
+    el óptimo (.pre): los errores típicos son los de una corrida que parte del
+    óptimo» (`partida: "pre"` en las filas). Si tampoco está el `.pre`, o no es
+    el que se registró, la entrada es NO REPLICABLE, con su motivo, y no se
+    registra nada. Si falta sólo el `.pre`, se replica contra ℓ y σ̂ₐ y se
+    avisa de que los parámetros quedan sin cotejar.
+
+    El fallo de un modelo no detiene a los demás. El guion se guarda UNA vez,
+    al final, y sólo si hay algo que añadir.
+
+    DEVUELVE una tabla con una línea por entrada de modelo —versión, nombre,
+    réplica, de dónde se partió, ℓ registrada y de ahora, cuántos contrastes y
+    factores se registraron—, los totales y una línea con lo que NO se
+    recuperó y por qué.
+
+    ⚠ REPETIR AÑADE: cada llamada deja otra corrida en cada entrada. Es la
+    regla del guion (nada se pisa), no un descuido; no la llames dos veces
+    sin motivo.
+
+    Parameters
+    ----------
+    guion_path     : path to guion.json
+    versiones      : sólo estas versiones (por defecto, todos los modelos)
+    run_meg        : correr además el barrido MEG/HSM (lento; por defecto no).
+                     Es la ruta EXPERIMENTAL de `formal_tests`: mismas salvedades.
+    solo_adoptados : limitar el trabajo a los modelos ADOPTADOS (✓)
+    """
+    try:
+        from mcp.types import TextContent
+        from art.guion import (load_guion, save_guion, registra_resultados,
+                               version_instrumento, cifra)
+        gp = os.path.expanduser(guion_path)
+        if not os.path.exists(gp):
+            return _err(f"No hay guion en `{gp}`.")
+        g = load_guion(gp)
+        carpeta = os.path.dirname(os.path.abspath(gp))
+        pedidas = [int(v) for v in versiones] if versiones else None
+        por_v = {e.version: e for e in g.entries}
+
+        # Lo que se pidió y no es un modelo se dice; no se calla ni se inventa.
+        fuera = []
+        for v in pedidas or []:
+            if v not in por_v:
+                fuera.append(f"v{v} (no existe en el guion)")
+            elif por_v[v].is_node:
+                fuera.append(f"v{v} (es un nodo de decisión, no un modelo)")
+        entradas = [e for e in g.entries if not e.is_node
+                    and (pedidas is None or e.version in pedidas)
+                    and (not solo_adoptados or e.status == "adopted")]
+        if not entradas:
+            return _err(
+                "No hay ninguna entrada de modelo que replicar en "
+                f"`{os.path.basename(gp)}`"
+                + (" entre los adoptados" if solo_adoptados else "")
+                + (f" con versiones {pedidas}" if pedidas else "") + "."
+                + (" Pedido y descartado: " + "; ".join(fuera) + "."
+                   if fuera else ""))
+
+        # PRIMERO se calcula todo, y sólo después se abre el guion para
+        # escribir. Un MEG sobre veinte modelos tarda, y en ese rato otra
+        # herramienta puede haber añadido una entrada: escribir el guion que
+        # se leyó al entrar la borraría.
+        hechos: dict = {}
+        hallazgos = []
+        for e in entradas:
+            try:
+                hallazgos.append(_replica_entrada(e, carpeta, run_meg, hechos))
+            except Exception as ex:
+                _warn(f"réplica de v{e.version} en guion_replicar", ex)
+                hallazgos.append({
+                    "version": e.version, "name": e.name,
+                    "estado": "no replicable",
+                    "razon": f"la reestimación falló ({type(ex).__name__}: "
+                             + (str(ex).strip().splitlines() or [""])[0][:160]
+                             + ")",
+                    "ll_reg": getattr(e.stats, "loglik", None), "ll_hoy": None,
+                    "contrastes": [], "factorizacion": [], "notas": [],
+                    "pre_sha": e.pre_sha, "partida": ""})
+
+        registrado = {}        # version -> {campo: (filas, corrida)}
+        if any(h["contrastes"] or h["factorizacion"] for h in hallazgos):
+            g2 = load_guion(gp)
+            actuales = {e.version: e for e in g2.entries if not e.is_node}
+            instrumento = version_instrumento()
+            for h in hallazgos:
+                e2 = actuales.get(h["version"])
+                if not (h["contrastes"] or h["factorizacion"]):
+                    continue
+                if e2 is None or e2.pre_sha != h["pre_sha"]:
+                    h["notas"].append("la entrada cambió en el guion mientras "
+                                      "se replicaba: sin registrar")
+                    continue
+                for campo in ("contrastes", "factorizacion"):
+                    if h[campo]:
+                        filas = [dict(f, origen="guion_replicar",
+                                      partida=h["partida"])
+                                 for f in h[campo]]
+                        n = registra_resultados([e2], campo, filas,
+                                                instrumento=instrumento)
+                        registrado.setdefault(h["version"], {})[campo] = (
+                            len(filas), n)
+            if registrado:
+                save_guion(g2, gp)
+
+        def _celda(v, campo):
+            if campo not in registrado.get(v, {}):
+                return "—"
+            k, n = registrado[v][campo]
+            return f"{k} (corrida {n})"
+
+        L = [f"**Réplica de `{os.path.basename(gp)}`** — "
+             f"{len(hallazgos)} modelo(s)"
+             + (", sólo adoptados" if solo_adoptados else "")
+             + (", con MEG" if run_meg else ", sin MEG") + ".", "",
+             "| v | modelo | réplica | desde | ℓ registrada | ℓ ahora "
+             "| contrastes | factores AR | nota |",
+             "|---|---|---|---|---|---|---|---|---|"]
+        marca = {"replicado": "✓ REPLICADO", "movido": "✗ MOVIDO",
+                 "no replicable": "— NO REPLICABLE"}
+        desde = {"inp": ".inp", "pre": ".pre", "": "—"}
+        for h in hallazgos:
+            nota = "; ".join(x for x in [h["razon"]] + h["notas"] if x)
+            L.append(
+                f"| v{h['version']} | {h['name']} | {marca[h['estado']]} "
+                f"| {desde[h['partida']]} "
+                f"| {cifra(h['ll_reg'], '.4f')} | {cifra(h['ll_hoy'], '.4f')} "
+                f"| {_celda(h['version'], 'contrastes')} "
+                f"| {_celda(h['version'], 'factorizacion')} | {nota} |")
+        cuenta = lambda est: sum(1 for h in hallazgos if h["estado"] == est)
+        n_pre = sum(1 for h in hallazgos
+                    if h["estado"] == "replicado" and h["partida"] == "pre")
+        n_con = sum(v["contrastes"][0] for v in registrado.values()
+                    if "contrastes" in v)
+        n_fac = sum(v["factorizacion"][0] for v in registrado.values()
+                    if "factorizacion" in v)
+        L += ["",
+              f"**Totales:** {cuenta('replicado')} replicado(s)"
+              + (f" ({n_pre} desde el óptimo)" if n_pre else "")
+              + f", {cuenta('movido')} movido(s), "
+              f"{cuenta('no replicable')} no replicable(s) · "
+              f"{n_con} contraste(s) y {n_fac} factor(es) registrados en "
+              f"{len(registrado)} entrada(s)"
+              + (" · guion guardado." if registrado else
+                 " · el guion no se ha tocado.")]
+        perdidos = [f"v{h['version']} «{h['name']}» ({h['razon']})"
+                    for h in hallazgos if h["estado"] != "replicado"]
+        perdidos += [f"v{h['version']} «{h['name']}» ({'; '.join(h['notas'])})"
+                     for h in hallazgos if h["estado"] == "replicado"
+                     and any("sin registrar" in x or x.startswith(
+                         ("contrastes:", "factorización:"))
+                         for x in h["notas"])]
+        perdidos += fuera
+        L += ["", ("**No recuperado:** " + "; ".join(perdidos) + "."
+                   if perdidos else
+                   "**No recuperado:** nada: todo modelo pedido se replicó.")]
+        L += ["", "*Tolerancia de la réplica:* ℓ y σ̂ₐ dentro de "
+                  f"{TOL_REPLICA_LOGLIK:g} relativo; n idéntica; cada "
+                  f"parámetro dentro de {TOL_REPLICA_PARAM:g}·max(1, |θ|) del "
+                  "que guarda el `.pre` registrado. *Las cifras* están en los "
+                  "campos `contrastes` y `factorizacion` de cada entrada."]
+        return [TextContent(type="text", text="\n".join(L))]
     except Exception:
         return _err(traceback.format_exc())
 

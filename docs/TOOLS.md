@@ -2,7 +2,7 @@
 
 *Generated from the docstrings by `tools/gen_tools_md.py`. Do not edit by hand — edit the docstring.*
 
-**51 tools.** In an MCP server the docstring is what the model reads, so this page and the instruction the model receives are the same text by construction.
+**52 tools.** In an MCP server the docstring is what the model reads, so this page and the instruction the model receives are the same text by construction.
 
 ---
 
@@ -31,6 +31,7 @@
 | [`guion_evidencia`](#guion-evidencia) | La EVIDENCIA de un nodo del guion: ecuación, diagnosis y figuras. |
 | [`guion_map`](#guion-map) | Show the analysis as a MAP: what descends from what, what was adopted, and |
 | [`guion_node`](#guion-node) | Record a DECISION NODE in the guion — a specification choice, not a model. |
+| [`guion_replicar`](#guion-replicar) | REPLICATE a guion: estimate each of its models AGAIN from its `.inp`, check |
 | [`identification_analysis`](#identification-analysis) | ACF/PACF identification listing + ARMA order suggestions — standalone use. |
 | [`incident_configurations`](#incident-configurations) | **Instrumento suelto del nodo de intervención.** La secuencia completa |
 | [`intervention_analysis`](#intervention-analysis) | **Instrumento suelto del nodo de intervención.** La secuencia completa |
@@ -1428,6 +1429,81 @@ what follows, but a node that says "I tried this and it failed" is not
 downstream of the failure: it is the conclusion drawn from it, and it belongs
 to the surviving trunk. Point it at the version you are keeping (the safe
 ancestor), not at the one you are about to abandon.
+
+---
+
+## `guion_replicar`
+
+**Arguments**
+
+| name | type | required | default |
+|---|---|---|---|
+| `guion_path` | string | yes | — |
+| `versiones` | — | no | `None` |
+| `run_meg` | boolean | no | `False` |
+| `solo_adoptados` | boolean | no | `False` |
+
+REPLICATE a guion: estimate each of its models AGAIN from its `.inp`, check
+that the result is the one on record, and record in each entry the formal
+tests and the AR factorisation that nobody ran on it.
+
+PARA QUÉ. Documentar es el fundamento de la replicabilidad: si el guion y
+sus ficheros existen, la evidencia tiene que poder RECUPERARSE estimando
+otra vez. Un guion anterior a los campos `contrastes` y `factorizacion`
+sólo tiene prosa —«d=1 confirmado por Shin-Fuller y DCD»—, y uno nuevo no
+tiene las cifras de los modelos sobre los que nadie corrió `formal_tests`.
+Pásalo por aquí ANTES de escribir el caso de la serie: una llamada, no una
+por modelo.
+
+QUÉ HACE con cada entrada de MODELO (los nodos de decisión no son modelos
+y no se tocan):
+
+  1. ESTIMA OTRA VEZ DESDE EL `.inp` de la entrada: la especificación con
+     sus valores iniciales, que es de donde partió. NO desde el `.pre`: el
+     `.pre` es el óptimo, y arrancando en él la búsqueda puede no iterar y
+     la matriz de varianzas no ser la adecuada. Replicar es rehacer la
+     estimación desde su punto de partida. Se estima EN MEMORIA: los
+     `.inp`, `.pre` y `.out` del análisis no se reescriben.
+  2. COTEJA con lo registrado: ℓ y σ̂ₐ contra los `stats` de la entrada
+     (1e-4 relativo; la n, idéntica) y los parámetros estimados contra los
+     del `.pre` registrado —el que tiene la huella `pre_sha`— (1e-4 sobre
+     max(1, |θ|): un `.pre` guarda cuatro decimales). REPLICADO, o MOVIDO
+     diciendo qué se movió y cuánto. Si se movió no se registra nada: los
+     contrastes serían los de otro modelo.
+  3. Sobre ESE ajuste corre los contrastes formales y la factorización del
+     AR —las mismas funciones que `formal_tests` y `ar_factorization`— y
+     los AÑADE a la entrada como una `corrida` nueva, con su fecha, el
+     instrumento, `origen: "guion_replicar"` y `partida: "inp"`. No pisa
+     lo que hubiera. Lo que no aplica se calla: un modelo sin AR no tiene
+     factorización.
+
+SI EL `.inp` FALTA, o ya no es el de la entrada (su especificación no es
+la registrada), se parte del `.pre` registrado y la línea lo DICE: «desde
+el óptimo (.pre): los errores típicos son los de una corrida que parte del
+óptimo» (`partida: "pre"` en las filas). Si tampoco está el `.pre`, o no es
+el que se registró, la entrada es NO REPLICABLE, con su motivo, y no se
+registra nada. Si falta sólo el `.pre`, se replica contra ℓ y σ̂ₐ y se
+avisa de que los parámetros quedan sin cotejar.
+
+El fallo de un modelo no detiene a los demás. El guion se guarda UNA vez,
+al final, y sólo si hay algo que añadir.
+
+DEVUELVE una tabla con una línea por entrada de modelo —versión, nombre,
+réplica, de dónde se partió, ℓ registrada y de ahora, cuántos contrastes y
+factores se registraron—, los totales y una línea con lo que NO se
+recuperó y por qué.
+
+⚠ REPETIR AÑADE: cada llamada deja otra corrida en cada entrada. Es la
+regla del guion (nada se pisa), no un descuido; no la llames dos veces
+sin motivo.
+
+Parameters
+----------
+guion_path     : path to guion.json
+versiones      : sólo estas versiones (por defecto, todos los modelos)
+run_meg        : correr además el barrido MEG/HSM (lento; por defecto no).
+                 Es la ruta EXPERIMENTAL de `formal_tests`: mismas salvedades.
+solo_adoptados : limitar el trabajo a los modelos ADOPTADOS (✓)
 
 ---
 

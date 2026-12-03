@@ -6,6 +6,29 @@ the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 
 ## art-tseries — unreleased
 
+**A guion can be replicated: `guion_replicar` recovers the evidence by
+estimating again.** Guiones written before the fields `contrastes` and
+`factorizacion` hold only prose, and new ones lack the numbers of the models
+nobody tested. The new tool walks the model entries of a guion (all, or
+`versiones`, or `solo_adoptados`) and, for each, estimates it AGAIN FROM ITS
+`.inp` — the specification with its starting values, not the `.pre`, which is
+the optimum: started there the search may not iterate and the covariance may
+not be adequate. The estimate is done in memory; the `.inp`/`.pre`/`.out` of
+the analysis are not rewritten. The result is compared with the record:
+log-likelihood and sigma_a against the entry's `stats` (1e-4 relative, the same
+number of observations) and each estimated parameter against the `.pre` on
+record, the one with the entry's `pre_sha` (1e-4 on max(1, |θ|); a `.pre` keeps
+four decimals). A replicated model gets its formal tests (`run_meg` off by
+default) and its AR factorisation appended to its entry as a new `corrida`,
+marked `origen: "guion_replicar"` and `partida: "inp"`. A model that moved is
+reported with what moved and records nothing. Only when the `.inp` is missing,
+or is no longer the entry's (its specification differs from the recorded one),
+the tool starts from the recorded `.pre` and says so on the line (`partida:
+"pre"`); with neither, the entry is not replicable. One call, one save, a table
+with one line per model. No computation changes: the tests come from
+`describe_formal_tests` and the factors from the body of `ar_factorization`,
+now the shared helper `_factores_del_ar`.
+
 **The guion keeps the numbers of the formal tests, written by the tool.**
 `formal_tests` printed each statistic and its critical value to the assistant,
 and what reached the guion was the assistant's prose: the verdict without the
