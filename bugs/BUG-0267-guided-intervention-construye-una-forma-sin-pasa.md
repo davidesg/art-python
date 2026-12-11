@@ -18,6 +18,8 @@ references:
   - src/art/mcp_server.py:9696 (guided_intervention: la Llamada 3 se ejecuta sin que haya corrido la Llamada 2 para esa fecha)
   - bugs/BUG-0030 (índice de residuos frente a posición en la serie original con d+D*s)
   - bugs/BUG-0267-repro/repro.py
+  - src/art/mcp_server.py:10643 (_clave_forma: la fecha se compara como texto crudo)
+  - src/art/mcp_server.py:10866 (Llamada 3: aviso sin_escalera)
 ---
 
 ## Summary
@@ -123,3 +125,56 @@ diagnosis no sugiere pulse para 1803 (o sugiere el escalón), y la Llamada 3 con
 form="pulse" sin Llamada 2 muestra «1/1803×1» antes del modelo estimado. Test de
 la regla: series simuladas con d=1, un escalón y un impulso en el nivel; la
 forma sugerida coincide con la verdadera en los dos casos.
+
+## Reapertura (2026-12-11): (D) falso positivo del aviso de (B)
+
+Sesión Plata México, ingreso ordinario no minero (ORDINCOME2, 1714-1805),
+modelo m00 = ARIMA(0,1,0) en log. Secuencia:
+
+1. `guided_intervention(inp_path=m00.inp, date="1781", escalera=True)` — la
+   Llamada 2 da `1/1781×1` y termina con la llamada que hay que hacer:
+   `guided_intervention(..., date="1/1781", form="step", n_omega=1, ...)`.
+2. Esa llamada, copiada tal cual, sobre el MISMO m00.inp, devuelve:
+   «⚠ **Forma sin pasar por la escalera** — `step` en 1/1781 no viene de la
+   Llamada 2 ni de `suggest_intervention_form` para este modelo (BUG-0267).»
+
+Causa: `_clave_forma` (mcp_server.py:10643) guarda `(ruta, date.strip())`.
+La Llamada 2 registró `"1781"` y la Llamada 3 busca `"1/1781"`, que la propia
+Llamada 2 escribió. Las dos fechas son el mismo periodo. El aviso no bloquea,
+pero acusa al analista de saltarse el nodo que acaba de recorrer, y un aviso
+que da falsos positivos se deja de leer.
+
+Propuesto: normalizar la fecha en la clave al índice de observación (o a
+`(año, periodo)`) con el mismo parser que usa la Llamada 2/3, de modo que
+"1781", "1/1781" y "01/1781" den la misma clave en datos anuales (y "Q3/2008"
+/ "3/2008" en trimestrales).
+
+Repro: parte (D) de `bugs/BUG-0267-repro/repro.py` — Llamada 2 con
+`date="1803"` sobre AGPROD_ma1.inp y luego la Llamada 3 con la fecha y la forma
+que la Llamada 2 escribe (`"1/1803"`, step). Abierto mientras avise. Hoy:
+`(D) ... warns: True` → sale con 1. (A), (B) y (C) siguen cerrados.
+
+Segunda variante de (D), misma sesión: la Llamada 2 con `date="1788"` (el
+extremo del episodio) y `evento_desde="1787"` termina proponiendo
+`date="1/1787"`. La Llamada 3 copiada tal cual avisa otra vez. Normalizar el
+formato no basta: la clave debe registrar también la fecha que la Llamada 2
+PROPONE (el arranque del mecanismo o el declarado), no solo la que recibió. Y
+la reducción que la propia Llamada 3 propone (escalón de ganancia nula →
+`impulse` desde el .pre de antes) también dispara el aviso, aunque esa forma
+salga del contraste de ganancia de ART.
+
+
+### Arreglo de (D) (2026-12-11)
+
+- `_clave_forma` normaliza la fecha con `normaliza_fecha` (la de BUG-0171):
+  "1803", "1/1803" y "01/1803" son la misma clave, y "Q3/2008" y "3/2008".
+- La Llamada 2 registra como forma de ART la fecha de arranque de CADA
+  configuración que construye y pone delante, no sólo la fecha que recibió
+  (segunda variante: `date="1788"` con arranque propuesto en 1787).
+- La Llamada 3 de un escalón cuyo contraste de ganancia propone la reducción
+  registra la fecha sobre el modelo de partida: el impulso reducido es
+  propuesta de ART (el contraste de ganancia), no lectura del residuo.
+
+Validación: `bugs/BUG-0267-repro/repro.py` sale con 0 con (A)-(D) cerrados.
+Test: `test_d_the_key_normalises_the_date` en
+`tests/test_bug_0267_forma_de_la_escalera.py`.

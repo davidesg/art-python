@@ -3165,6 +3165,7 @@ def incident_configurations(inp_path: str,
                             threshold: float = 2.5,
                             umbral_activo: float = 1.0,
                             evento_desde: str = "",
+                            evento_hasta: str = "",
                             evento_naturaleza: _Naturaleza = "",
                             evento_fuente: str = "",
                             aportada_por: str = "") -> list:
@@ -3221,6 +3222,9 @@ def incident_configurations(inp_path: str,
     umbral_activo     : |z| a partir del cual un residuo contiguo cuenta como
                         parte del suceso aunque no sea extremo (1,0)
     evento_desde      : fecha declarada de inicio, "QN/AAAA" — fija el arranque
+    evento_hasta      : ÚLTIMO período alterado en el nivel — fija la duración
+                        (BUG-0271): transitorio de desde a hasta = L+1
+                        escalones (L períodos y la vuelta); permanente = L
     evento_naturaleza : LAS TRES LECTURAS de un suceso en el nivel (o "" para
                         que decida el contraste):
                           `permanente`           el nivel se queda desplazado
@@ -3279,6 +3283,7 @@ def incident_configurations(inp_path: str,
                                      umbral_activo=umbral_activo)
         try:
             info = InfoExtramuestral(desde=evento_desde.strip(),
+                                     hasta=evento_hasta.strip(),
                                      naturaleza=evento_naturaleza.strip(),
                                      fuente=evento_fuente.strip(),
                                      aportada_por=aportada_por.strip())
@@ -10642,9 +10647,14 @@ _EXTRAMUESTRAL: dict = {}
 
 def _clave_forma(inp_path: str, date: str) -> tuple:
     """The model (its path without extension: the .inp and its .pre are one)
-    and the date."""
+    and the date, NORMALISED — BUG-0267 (D). Compared as raw text, the "1803"
+    of Call 2 and the "1/1803" that Call 2 itself writes for Call 3 were two
+    keys, and the warning accused the analyst of skipping the node just walked.
+    """
+    from art.configuracion import normaliza_fecha
     p = os.path.splitext(os.path.abspath(os.path.expanduser(inp_path or "")))[0]
-    return (p, (date or "").strip())
+    raw = (date or "").strip()
+    return (p, normaliza_fecha(raw) or raw)
 
 
 @mcp.tool()
@@ -10662,6 +10672,7 @@ def guided_intervention(inp_path: str,
                         umbral_vecino: float = 0.0,
                         dominio: str = "",
                         evento_desde: str = "",
+                        evento_hasta: str = "",
                         evento_naturaleza: _Naturaleza = "",
                         evento_fuente: str = "",
                         aportada_por: str = "",
@@ -10764,6 +10775,10 @@ def guided_intervention(inp_path: str,
                     sabe. `evento_naturaleza` son TRES lecturas y no dos —
                     `permanente`, `transitorio`, `recuperacion_parcial`— y la
                     descripción del suceso va en `evento_fuente`, no ahí.
+                    `evento_hasta` es el ÚLTIMO período alterado en el nivel:
+                    fija la duración, que la fecha sola no fija (BUG-0271).
+                    Un exceso en 1743-44 que revierte en 1745 se declara
+                    desde="1743", hasta="1744", transitorio → 1743×3.
     guion_*       : registro del nodo, como en el resto de la suite
     """
     try:
@@ -10864,6 +10879,12 @@ def guided_intervention(inp_path: str,
             from mcp.types import TextContent
             # BUG-0267: a form art did not propose for this model and date
             sin_escalera = _clave_forma(inp_path, date) not in _FORMA_DE_ART
+            # BUG-0267 (D): a step whose gain test proposes the reduction to an
+            # impulse on the model BEFORE it, at the same date: that impulse is
+            # art's proposal (the gain test), not the analyst's reading.
+            if form == "step" and any(
+                    "### Reducibles" in getattr(c, "text", "") for c in ver):
+                _FORMA_DE_ART.add(_clave_forma(inp_path, date))
             aviso = (
                 f"⚠ **Forma sin pasar por la escalera** — `{form}` en {date} no "
                 "viene de la Llamada 2 ni de `suggest_intervention_form` para este "
@@ -10945,6 +10966,7 @@ def guided_intervention(inp_path: str,
                                            evalua_configuraciones)
             try:
                 info = InfoExtramuestral(desde=evento_desde.strip(),
+                                     hasta=evento_hasta.strip(),
                                          naturaleza=evento_naturaleza.strip(),
                                          fuente=evento_fuente.strip(),
                                          aportada_por=aportada_por.strip())
@@ -10953,7 +10975,8 @@ def guided_intervention(inp_path: str,
             if info.fuente:
                 _EXTRAMUESTRAL[_clave_forma(inp_path, date)] = {
                     "fuente": info.fuente, "naturaleza": info.naturaleza,
-                    "desde": info.desde, "aportada_por": info.aportada_por}
+                    "desde": info.desde, "hasta": info.hasta,
+                    "aportada_por": info.aportada_por}
             cands = arranques_candidatos(z, [o - 1 for o, _ in ep.extremos],
                                          d=d_reg, umbral_activo=umbral_activo)
             conj = evalua_configuraciones(
@@ -11018,6 +11041,14 @@ def guided_intervention(inp_path: str,
                       "ganancia en vez de un número"
                       + (f" (**{rg[0]:+.4f}** a **{rg[1]:+.4f}**)" if rg else "")
                       + ".", ""]
+            # BUG-0271: lo extramuestral, si fija una configuración, gobierna
+            # la forma y la llamada siguiente; si no, la de mejor AIC.
+            mejor = conj.referencia or mejor
+            # BUG-0267 (D): las formas que esta llamada pone delante —cada
+            # configuración construida, en SU fecha de arranque, que no tiene
+            # por qué ser la que se pidió— quedan registradas como de ART.
+            for _c in conj.vivos:
+                _FORMA_DE_ART.add(_clave_forma(inp_path, _c.fecha))
             if mejor is not None and mejor.estimado:
                 L += [f"- **Forma** — la gobierna la configuración, que extiende "
                       f"el arranque por el MECANISMO: `{mejor.etiqueta}`, es "
