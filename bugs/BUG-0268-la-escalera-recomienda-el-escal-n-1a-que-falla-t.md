@@ -179,3 +179,18 @@ sentido de la búsqueda de forma al de las tesis, de lo general a lo específico
 Tests: `tests/test_bug_0268_escalera_treadway.py`,
 `tests/test_bug_0268_a_suceso_y_modelo.py`.
 
+## Nuevo caso (2026-12-11, ORDINCOME2 1714-1805, sesión Plata México)
+
+Modelo m03 = ARIMA(0,1,0) en log con escalón en 1781 e impulso en 1787.
+`guided_intervention(date="1797", threshold=2.5, evento_desde="1797",
+evento_naturaleza="transitorio", evento_fuente=<bulas y novenos anómalos
+1797-98>)` con el `umbral_activo` por defecto (1σ): el mecanismo solo
+construye `1/1797×1` y «la fecha declarada fija la configuración en
+**1/1797×1**», un escalón permanente, sin decir que contradice lo declarado.
+El escalón deja 1799 en −2,4σ. Con `umbral_activo=0.5` aparecen 28
+configuraciones y lo extramuestral fija `1/1797×3`, transitorio, que
+concuerda con el contraste de ganancia (Wald p=0,38) y se reduce a impulsos en
+1797-98. Es la segunda manifestación del bug: cuando lo declarado es
+transitorio y el conjunto de configuraciones no tiene ninguna transitoria, la
+Llamada 2 debería decirlo y proponer bajar el umbral, no fijar un escalón.
+

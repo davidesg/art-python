@@ -6,6 +6,25 @@ the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 
 ## art-tseries — unreleased
 
+**Extra-sample information declares the duration of an event (BUG-0271).**
+`guided_intervention` and `incident_configurations` take `evento_hasta`, the
+last period altered in the level. With it Call 2 fixes the configuration of
+that length at the declared date: L periods from `desde` to `hasta` are L + 1
+steps for a transitory event (the return included) and L for a permanent one.
+Without it, among the transitory configurations at the date the one in the
+AIC band, then the one without an anomalous neighbour, come before the
+shortest; the permanent rule of BUG-0268 does not change. Call 2's verdict and
+its next call use the configuration extra-sample information fixes, not the
+best AIC. On ACT 1743 (an excess in 1743-44) the declared duration fixes
+`1/1743×3`, the data's best, instead of `1/1743×2`.
+
+**The warning «Forma sin pasar por la escalera» no longer fires on the forms
+art itself proposed (BUG-0267, part D).** The key of the forms art proposed
+normalises the date ("1803", "1/1803" and "01/1803" are one period), Call 2
+registers the start of every configuration it builds, not only the date it
+received, and a step whose gain test proposes the reduction registers the
+impulse on the model before it.
+
 **A guion can be replicated: `guion_replicar` recovers the evidence by
 estimating again.** Guiones written before the fields `contrastes` and
 `factorizacion` hold only prose, and new ones lack the numbers of the models

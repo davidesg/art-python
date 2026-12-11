@@ -1025,6 +1025,7 @@ razon        : why the value(s) passed in this call were chosen.
 | `umbral_vecino` | number | no | `0.0` |
 | `dominio` | string | no | `` |
 | `evento_desde` | string | no | `` |
+| `evento_hasta` | string | no | `` |
 | `evento_naturaleza` | string | no | `` |
 | `evento_fuente` | string | no | `` |
 | `aportada_por` | string | no | `` |
@@ -1127,6 +1128,10 @@ evento_*      : lo extramuestral, que sólo sabe el analista. `evento_fuente`
                 sabe. `evento_naturaleza` son TRES lecturas y no dos —
                 `permanente`, `transitorio`, `recuperacion_parcial`— y la
                 descripción del suceso va en `evento_fuente`, no ahí.
+                `evento_hasta` es el ÚLTIMO período alterado en el nivel:
+                fija la duración, que la fecha sola no fija (BUG-0271).
+                Un exceso en 1743-44 que revierte en 1745 se declara
+                desde="1743", hasta="1744", transitorio → 1743×3.
 guion_*       : registro del nodo, como en el resto de la suite
 
 ---
@@ -1548,6 +1553,7 @@ lam      : Box-Cox lambda (0.0=log, 1.0=identity, default 0.0)
 | `threshold` | number | no | `2.5` |
 | `umbral_activo` | number | no | `1.0` |
 | `evento_desde` | string | no | `` |
+| `evento_hasta` | string | no | `` |
 | `evento_naturaleza` | string | no | `` |
 | `evento_fuente` | string | no | `` |
 | `aportada_por` | string | no | `` |
@@ -1603,6 +1609,9 @@ threshold         : |z| para marcar un residuo como extremo
 umbral_activo     : |z| a partir del cual un residuo contiguo cuenta como
                     parte del suceso aunque no sea extremo (1,0)
 evento_desde      : fecha declarada de inicio, "QN/AAAA" — fija el arranque
+evento_hasta      : ÚLTIMO período alterado en el nivel — fija la duración
+                    (BUG-0271): transitorio de desde a hasta = L+1
+                    escalones (L períodos y la vuelta); permanente = L
 evento_naturaleza : LAS TRES LECTURAS de un suceso en el nivel (o "" para
                     que decida el contraste):
                       `permanente`           el nivel se queda desplazado

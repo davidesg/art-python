@@ -1,0 +1,134 @@
+************************************************
+* Input file for program FUE                   *
+* DOCTYPE ATSW-interface SYSTEM                *
+************************************************
+
+** Frequency of time series: either 1(A), 4(Q) or 12(M):
+ 1
+** Number of observations and starting date of time series:
+ 92  1 1714 ACT
+** Number of deterministic variables (including seasonal components):
+1
+**
+impulse 1726
+**
+0
+**
+0.000000  1
+**
+0
+** Number and orders of regular AR operators:
+1 1
+**
+0.000000  0
+** Number and orders of annual AR operators:
+0
+** Number and orders of regular MA operators:
+0
+** Number and orders of anual MA operators:
+0
+** Number and frequencies of regular AR(2) operators with fixed frequency:
+0
+** Number and frequencies of regular MA(2) operators with fixed frequency:
+0
+** Mean parameter (mu):
+0
+** Box-Cox lambda, m. Regular differences and complete annual differences:
+ 0.00  1  0
+** Individual factors of the annual difference (starting at freq 0.0):
+ 0
+** ACF/PACF bands (0 Automatic) and reescaling factor:
+ 0 100.00
+** Time series (stochastic and non-standard deterministic variables):
+762765.58 
+292863.97 
+537667.53 
+557890.07 
+540180.78 
+490425.35 
+513566.74 
+567400.0 
+465904.0 
+518151.33 
+420569.17 
+315644.33 
+1244373.75 
+494326.0 
+499009.5 
+412537.81 
+480726.97 
+618820.41 
+851631.88 
+769834.72 
+842628.28 
+1057328.84 
+699218.4 
+812179.97 
+821741.53 
+825552.09 
+831966.65 
+915448.96 
+808502.82 
+2216818.54 
+1163616.9 
+690602.94 
+898633.91 
+1132290.45 
+1300439.11 
+834732.21 
+1501639.08 
+1162251.07 
+934600.07 
+1221436.07 
+1827019.07 
+1545962.07 
+1388941.11 
+1165129.49 
+1366568.03 
+1639139.08 
+1299903.63 
+1432459.67 
+1564264.38 
+1457074.1 
+1282722.81 
+1415306.1 
+1586126.4 
+1668231.19 
+1810265.99 
+1788188.03 
+1949487.08 
+1572803.13 
+1604537.17 
+2459685.22 
+2116439.26 
+1875949.31 
+1810438.31 
+2492711.31 
+3561307.0 
+3215571.0 
+3134570.0 
+4511957.5 
+4725780.5 
+4277534.64 
+5608471.7 
+5586776.8 
+4092971.0 
+3901161.0 
+3961140.5 
+4537490.0 
+5076420.0 
+4866914.57 
+4634195.14 
+4365802.71 
+4072432.29 
+3887009.86 
+4145434.43 
+3644035.5 
+3488137.0 
+3652882.0 
+3538324.0 
+4551280.4 
+4467840.13 
+4590769.87 
+4693348.1 
+4164558.0 

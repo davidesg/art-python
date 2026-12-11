@@ -21,13 +21,19 @@ Two defects, chained:
       has no `output_path`, which the tool requires: copied as written it
       fails, and the working path left is the shortcut (found reviewing the
       bug, 2026-11-26).
+  (D) the fix of (B) gives a FALSE POSITIVE (2026-12-11, ORDINCOME2 1781):
+      Call 2 with date="1803", then Call 3 with the call Call 2 itself writes,
+      date="1/1803", warns «Forma sin pasar por la escalera». `_clave_forma`
+      compares the date as a raw string, so "1803" != "1/1803".
 
 Open while
   (A) the diagnosis suggests `pulse` for 1803 while Call 2 says step; or
   (B) Call 3 with form="pulse" for 1803, without a previous Call 2, returns
       an estimated model without stating, before the estimate, the form the
       data admit (the configuration 1/1803×1 / a step); or
-  (C) option A's suggest_intervention_form call, run as written, fails.
+  (C) option A's suggest_intervention_form call, run as written, fails; or
+  (D) Call 3 with date="1/1803" right after Call 2 with date="1803", on the
+      same model, warns that the form did not go through the ladder.
 
     python3 bugs/BUG-0267-repro/repro.py   # exits 1 while open
 """
@@ -101,7 +107,21 @@ print("(B) Call 3 estimated:", estimo, "| stated the admitted form before estima
 if estimo and not avisa:
     abierto.append("B: la Llamada 3 construye una forma sin pasar por la Llamada 2 y sin avisar")
 
-for x in (d, d2):
+# (D) Call 2 with "1803", then Call 3 as Call 2 writes it ("1/1803"): no warning.
+d3 = tempfile.mkdtemp()
+inp3 = os.path.join(d3, "AGPROD_ma1.inp")
+shutil.copy(os.path.join(HERE, "AGPROD_ma1.inp"), inp3)
+c2d = call("guided_intervention", inp_path=inp3, date="1803")
+m_sig = re.search(r'date="([^"]+)", form="(\w+)"', c2d)
+fecha_c2, forma_c2 = (m_sig.group(1), m_sig.group(2)) if m_sig else ("1/1803", "step")
+c3d = call("guided_intervention", inp_path=inp3, date=fecha_c2, form=forma_c2, n_omega=1,
+           output_path=os.path.join(d3, "step.inp"))
+falso = "Forma sin pasar por la escalera" in c3d
+print(f"(D) Call 2 date=\"1803\" -> Call 3 date=\"{fecha_c2}\" form={forma_c2}: warns:", falso)
+if falso:
+    abierto.append("D: falso positivo del aviso de (B) cuando la fecha se escribe de otra forma")
+
+for x in (d, d2, d3):
     shutil.rmtree(x, ignore_errors=True)
 if abierto:
     print("ABIERTO:", "; ".join(abierto))
