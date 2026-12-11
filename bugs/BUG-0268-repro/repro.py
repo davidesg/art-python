@@ -81,6 +81,28 @@ print("transitory declared → fixes 1/1739×1:", fija_x1, "| final line says st
 if fija_x1 or final_escalon:
     abierto.append("con naturaleza transitoria declarada, lo extramuestral fija un escalón por la fecha")
 
+# Third manifestation (11 Dec 2026, reopened). Found on the ordinary non-mining
+# revenue of New Spain 1714-1805; the fixture is SYNTHETIC with the same
+# structure (SYN_m03.inp: a random walk in logs, n=92, sigma 0.16, seed 4, with
+# a step in 1781, an impulse in 1787 and a two-year excess in 1797-98; the
+# model has the step and the impulse). Event of 1797-98 declared TRANSITORY.
+# With the default active threshold the mechanism builds ONE configuration,
+# 1/1797x1 (a permanent step), and the declared date "fixes" it without saying
+# that a step contradicts what was declared. With umbral_activo=0.5 it fixes
+# 1/1797x3, transitory.
+d = tempfile.mkdtemp()
+inp = os.path.join(d, "SYN_m03.inp")
+shutil.copy(os.path.join(HERE, "SYN_m03.inp"), inp)
+txt3 = call("guided_intervention", inp_path=inp, date="1797", threshold=2.5,
+            evento_desde="1797", evento_naturaleza="transitorio", aportada_por="repro",
+            evento_fuente="ingresos anómalos de 1797-98 (declarado transitorio)")
+shutil.rmtree(d, ignore_errors=True)
+fija_x1_1797 = "fija la configuración en **1/1797×1**" in txt3
+print("SYN, transitory declared, only 1797x1 in the set → fixes the step:", fija_x1_1797)
+if fija_x1_1797:
+    abierto.append("sin ninguna configuración transitoria en el conjunto, lo declarado "
+                   "transitorio fija un escalón (1/1797×1) y no lo dice")
+
 if abierto:
     print("ABIERTO:", "; ".join(abierto))
     sys.exit(1)
