@@ -32,6 +32,21 @@ def _load_ts_model(path: str):
     return fue.inp.load(path)
 
 
+def _campo_anual_nuevo(ts) -> int:
+    """El segundo campo de la cabecera de una serie ANUAL nueva.
+
+    No es un periodo: fue (C) lo lee como el número de años que añade ANTES de
+    la primera observación en el eje de sus gráficos, para que el eje pueda
+    empezar en un año redondo. Para una serie que se carga por primera vez se
+    escribe el que lleva el eje a la década: 4 si empieza en 1714 (el eje
+    arranca en 1710), 0 si empieza en 1710. La estimación no lo lee.
+    Una serie sin fechar conserva el 1.
+    """
+    if getattr(ts, "numbering", False):
+        return 1
+    return int(ts.start[0]) % 10
+
+
 def _write_bare_inp(ts, path: str) -> None:
     """Write a minimal fue .inp with only series data and no model spec."""
     import numpy as np
@@ -42,7 +57,7 @@ def _write_bare_inp(ts, path: str) -> None:
     # bien; este escritor conservaba la forma antigua — la demostración de por qué
     # dos escritores del mismo formato son un defecto y no una duplicación
     # inocente (BUG-0018).
-    begtime = int(ts.start[1]) if freq > 1 else 1
+    begtime = int(ts.start[1]) if freq > 1 else _campo_anual_nuevo(ts)
     n_ifadf = freq // 2 + 1 if freq > 1 else 1
     lines = [
         "************************************************",
@@ -614,7 +629,9 @@ def _write_inp(ts, model, output_path: str, refactor: float | None = None) -> No
     if freq > 1:
         lines.append(f" {n}  {beg_period} {beg_year} {name}")
     else:
-        lines.append(f" {n}  1 {beg_year} {name}")
+        # Anual: se devuelve el campo con que se leyó el fichero, como hace
+        # fue (C) (fue/bugs/BUG-0034); 1 si el lector no lo trae.
+        lines.append(f" {n}  {int(getattr(ts, 'annual_field', 1))} {beg_year} {name}")
 
     lines += [
         "** Number of deterministic variables (including seasonal components):",
