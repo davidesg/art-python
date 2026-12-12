@@ -1,7 +1,7 @@
 ---
 id: BUG-0268
 title: La escalera recomienda el escalón (1a) que falla Treadway frente al impulso que lo pasa cuando ningún peldaño es adecuado por falta de ARMA
-status: fixed
+status: open
 severity: high
 component: interventions
 found_in: 0.2.6
@@ -19,7 +19,7 @@ references:
   - bugs/BUG-0089-la-regla-de-treadway-es-exacta-antes-del-arma-y-conservadora-despues.md
   - bugs/BUG-0157 (vuelta diferida y ganancia neta)
   - src/art/configuracion.py:767-770 y 857-860 (fijado_por_lo_extramuestral: la configuración se fija por la FECHA declarada, sin mirar la NATURALEZA)
-  - bugs/BUG-0268-repro/repro.py
+  - bugs/BUG-0268-repro/repro.py (tercera parte, 2026-12-11: SYN_m03.inp, fixture sintético con la estructura del caso; suceso de 1797-98 declarado transitorio)
 ---
 
 ## Summary
@@ -178,4 +178,19 @@ sentido de la búsqueda de forma al de las tesis, de lo general a lo específico
 
 Tests: `tests/test_bug_0268_escalera_treadway.py`,
 `tests/test_bug_0268_a_suceso_y_modelo.py`.
+
+## Nuevo caso (2026-12-11, ORDINCOME2 1714-1805, sesión Plata México)
+
+Modelo m03 = ARIMA(0,1,0) en log con escalón en 1781 e impulso en 1787.
+`guided_intervention(date="1797", threshold=2.5, evento_desde="1797",
+evento_naturaleza="transitorio", evento_fuente=<bulas y novenos anómalos
+1797-98>)` con el `umbral_activo` por defecto (1σ): el mecanismo solo
+construye `1/1797×1` y «la fecha declarada fija la configuración en
+**1/1797×1**», un escalón permanente, sin decir que contradice lo declarado.
+El escalón deja 1799 en −2,4σ. Con `umbral_activo=0.5` aparecen 28
+configuraciones y lo extramuestral fija `1/1797×3`, transitorio, que
+concuerda con el contraste de ganancia (Wald p=0,38) y se reduce a impulsos en
+1797-98. Es la segunda manifestación del bug: cuando lo declarado es
+transitorio y el conjunto de configuraciones no tiene ninguna transitoria, la
+Llamada 2 debería decirlo y proponer bajar el umbral, no fijar un escalón.
 
