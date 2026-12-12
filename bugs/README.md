@@ -4,7 +4,7 @@ In-repo bug tracker for **ART (art-tseries)**.  One Markdown file per bug (`BUG-
 
 New report: `art-bug new` (or copy `TEMPLATE.md`).  Validate: `art-bug check`.  A fix commit references the id, e.g. `fix(pipeline): BUG-0001 …`.
 
-**267 report(s), 6 open.**
+**268 report(s), 7 open.**
 
 | id | status | sev | component | title | fixed in |
 |----|--------|-----|-----------|-------|----------|
@@ -13,7 +13,8 @@ New report: `art-bug new` (or copy `TEMPLATE.md`).  Validate: `art-bug check`.  
 | [BUG-0237](BUG-0237-puerta-de-adecuacion-sin-correccion-multiple.md) | open | medium | diagnosis | La puerta de adecuación declara «todavía NO es adecuado» a 5 de 21 modelos VERDADEROS: varios contrastes al 5 % sin corrección por multiplicidad (Q en 12/24/36/39, JB, media, estacionalidad residual) | — |
 | [BUG-0240](BUG-0240-c-candidatos-por-mlp-en-la-senal-mas-ruido.md) | open | medium | identification (C) | El identificador en C (atsw-gui) acierta el 18 % del ARMA(1,1) señal + ruido (0,95/0,7) frente al 64 % de art-python: sus candidatos salen del MLP y no de los filtros de corte | — |
 | [BUG-0268](BUG-0268-la-escalera-recomienda-el-escal-n-1a-que-falla-t.md) | open | high | interventions | La escalera recomienda el escalón (1a) que falla Treadway frente al impulso que lo pasa cuando ningún peldaño es adecuado por falta de ARMA | unreleased |
-| [BUG-0272](BUG-0272-las-herramientas-aceptan-en-silencio-argumentos-que-no-existen.md) | open | medium | mcp-tools | Las herramientas MCP aceptan en silencio argumentos que no existen — un parámetro mal escrito o inventado se descarta y la respuesta llega como si se hubiera usado | — |
+| [BUG-0273](BUG-0273-las-herramientas-aceptan-en-silencio-argumentos-que-no-existen.md) | open | medium | mcp-tools | Las herramientas MCP aceptan en silencio argumentos que no existen — un parámetro mal escrito o inventado se descarta y la respuesta llega como si se hubiera usado | — |
+| [BUG-0274](BUG-0274-la-llamada-2-rechaza-una-fecha-declarada-si-su-residuo-no-pasa-el-umbral.md) | open | medium | interventions | La Llamada 2 rechaza una fecha declarada con su información extramuestral si el residuo de esa fecha no pasa el umbral — lo declarado no gobierna la entrada | — |
 | [BUG-0001](BUG-0001-mu-collapse-rescale.md) | fixed | high | inp-builder | Rescaling ×100 + μ seeded at 0 collapses the mean to ~0 and grows a spurious near-unit AR root | 0.1.2 |
 | [BUG-0002](BUG-0002-over-differencing-kpss.md) | fixed | medium | identification | guided_identification over-specifies d — KPSS overrides a strong ADF rejection of the unit root | 0.1.2 |
 | [BUG-0003](BUG-0003-display-tools-no-persist.md) | fixed | medium | mcp-tools | Clean estimation display-tools do not persist .pre/.out (only confirm_and_estimate does, and it carries BUG-0001) | 0.1.2 |

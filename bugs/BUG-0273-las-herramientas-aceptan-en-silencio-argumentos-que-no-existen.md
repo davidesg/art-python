@@ -1,5 +1,5 @@
 ---
-id: BUG-0272
+id: BUG-0273
 title: Las herramientas MCP aceptan en silencio argumentos que no existen — un parámetro mal escrito o inventado se descarta y la respuesta llega como si se hubiera usado
 status: open
 severity: medium
@@ -16,7 +16,7 @@ references:
   - mcp 1.27.2, server/fastmcp/utilities/func_metadata.py:48-66 (ArgModelBase: model_config sin `extra`, que en pydantic es «ignore») y :88 (model_validate antes de llamar a la función)
   - bugs/BUG-0271-lo-extramuestral-no-puede-declarar-la-duracion-de-un-suceso-transitorio.md (su repro llama con `evento_hasta`, que no existe, y la herramienta responde con normalidad)
   - bugs/BUG-0116-la-descripcion-de-la-herramienta-no-sobrevive-al-cliente.md (el agente llama a menudo sin tener el esquema delante)
-  - bugs/BUG-0272-repro/repro.py
+  - bugs/BUG-0273-repro/repro.py
 ---
 
 ## Summary
@@ -48,7 +48,7 @@ falla es solo el argumento de más.
 
 ## Reproduction
 
-    python3 bugs/BUG-0272-repro/repro.py   # exits 1 while open
+    python3 bugs/BUG-0273-repro/repro.py   # exits 1 while open
 
 Llama a `protocolo_autonomo` (sin argumentos) y otra vez con
 `argumento_que_no_existe="x"`. Hoy las dos respuestas son idénticas:
@@ -83,6 +83,6 @@ registro (BUG-0010, BUG-0116) es que lo que no se pudo hacer se dice: error.
 
 ## Validation
 
-`bugs/BUG-0272-repro/repro.py` sale con 0. Test: una herramienta llamada con
+`bugs/BUG-0273-repro/repro.py` sale con 0. Test: una herramienta llamada con
 un argumento de más devuelve un error que lo nombra; con sus argumentos, la
 misma respuesta que antes.

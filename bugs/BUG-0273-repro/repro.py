@@ -1,4 +1,4 @@
-"""BUG-0272: the MCP tools accept arguments that do not exist, in silence. A
+"""BUG-0273: the MCP tools accept arguments that do not exist, in silence. A
 misspelt or invented parameter is dropped before the tool runs and the answer
 comes back as if it had been taken.
 
@@ -10,7 +10,7 @@ event in a parameter of that name believes it was used.
 No fixture: the unknown argument is dropped before any file is read, so a tool
 without arguments shows it.
 
-    python3 bugs/BUG-0272-repro/repro.py   # exits 1 while open
+    python3 bugs/BUG-0273-repro/repro.py   # exits 1 while open
 """
 import asyncio
 import os
