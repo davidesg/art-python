@@ -99,11 +99,46 @@ def test_annual_header_and_round_trip_by_both_writers(writer):
     else:
         pipeline._write_bare_inp(ts, path)
 
+    # El segundo campo no es un periodo: son los años que fue (C) añade antes
+    # de la primera observación en el eje de sus gráficos. `_write_bare_inp`
+    # (una serie NUEVA) escribe el que lleva el eje a la década, 8 para 1768;
+    # `_write_inp` devuelve el del fichero leído, 1 si no lo hay.
+    campo = "1" if writer == "_write_inp" else "8"
     header = open(path).read().splitlines()[8]
-    assert header.split()[:3] == ["248", "1", "1768"], header
+    assert header.split()[:3] == ["248", campo, "1768"], header
 
     ts2, _m2 = fue.inp.load(path)
     assert ts2.start == ts.start and ts2.nobs == ts.nobs
+
+
+@pytest.mark.parametrize("year, campo", [(1714, 4), (1710, 0), (1999, 9), (2000, 0)])
+def test_una_serie_anual_nueva_lleva_el_eje_a_la_decada(year, campo):
+    import fue
+    from art import pipeline
+
+    ts = _annual()
+    ts.start = (year, 1)
+    path = str(_tmp() / f"decada_{year}.inp")
+    pipeline._write_bare_inp(ts, path)
+    assert open(path).read().splitlines()[8].split()[:3] == ["248", str(campo), str(year)]
+    ts2, _m2 = fue.inp.load(path)
+    assert ts2.start == (year, 1) and ts2.nobs == ts.nobs
+
+
+def test_write_inp_devuelve_el_campo_anual_leido():
+    """Lo que el analista puso en el fichero no se cambia al reescribirlo."""
+    import fue
+    from art import pipeline
+
+    ts = _annual()
+    path = str(_tmp() / "campo_leido.inp")
+    pipeline._write_bare_inp(ts, path)            # campo 8
+    ts2, m2 = fue.inp.load(path)
+    if not hasattr(ts2, "annual_field"):
+        pytest.skip("fue sin BUG-0034 arreglado: el lector no guarda el campo")
+    out = str(_tmp() / "campo_leido_2.inp")
+    pipeline._write_inp(ts2, m2, out)
+    assert open(out).read().splitlines()[8].split()[:3] == ["248", "8", "1768"]
 
 
 # ── (3) y el flujo entero, que es lo que el usuario ve ─────────────────────

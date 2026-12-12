@@ -1,7 +1,7 @@
 ---
 id: BUG-0268
 title: La escalera recomienda el escalón (1a) que falla Treadway frente al impulso que lo pasa cuando ningún peldaño es adecuado por falta de ARMA
-status: fixed
+status: open
 severity: high
 component: interventions
 found_in: 0.2.6
@@ -19,7 +19,7 @@ references:
   - bugs/BUG-0089-la-regla-de-treadway-es-exacta-antes-del-arma-y-conservadora-despues.md
   - bugs/BUG-0157 (vuelta diferida y ganancia neta)
   - src/art/configuracion.py:767-770 y 857-860 (fijado_por_lo_extramuestral: la configuración se fija por la FECHA declarada, sin mirar la NATURALEZA)
-  - bugs/BUG-0268-repro/repro.py
+  - bugs/BUG-0268-repro/repro.py (tercera parte, 2026-12-11: SYN_m03.inp, fixture sintético con la estructura del caso; suceso de 1797-98 declarado transitorio)
 ---
 
 ## Summary
