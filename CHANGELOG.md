@@ -6,6 +6,15 @@ the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 
 ## art-tseries — unreleased
 
+**A new annual series starts its axis at the decade.** The second field of
+the header of an annual `.inp` is not a period: fue (C) reads it as the number
+of years it adds before the first observation on the time axis of its graphs.
+art wrote 1 there. A series loaded for the first time now carries the value
+that takes the axis to the decade (4 for a series that starts in 1714, so the
+axis starts in 1710). A file that already exists keeps the value it was read
+with (it needs fue with BUG-0034 fixed; with an older fue it is written as 1,
+as before). The estimation does not read the field.
+
 **A guion can be replicated: `guion_replicar` recovers the evidence by
 estimating again.** Guiones written before the fields `contrastes` and
 `factorizacion` hold only prose, and new ones lack the numbers of the models
