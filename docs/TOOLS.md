@@ -271,7 +271,13 @@ inp_path_a  : .inp file for model A (baseline / more restricted)
 inp_path_b  : .inp file for model B (alternative / richer)
 lam_a       : Box-Cox lambda for model A (0.0 = log)
 lam_b       : Box-Cox lambda for model B (0.0 = log)
-guion_path  : (optional) guion.json — unused currently, reserved
+guion_path  : guion.json. El LR de dos modelos anidados y comparables
+              QUEDA COMO CONTRASTE en la entrada del modelo más rico
+              (campo `contrastes`: hipótesis, estadístico, g.l., críticos,
+              veredicto y de qué modelo es restricción). Sin él se usa el
+              guion de la carpeta del modelo. No lo copies a mano: la
+              última línea dice si consta. Repetir la llamada AÑADE otra
+              corrida (BUG-0275).
 
 ---
 

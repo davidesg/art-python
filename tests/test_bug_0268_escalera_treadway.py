@@ -14,15 +14,28 @@ from art.configuracion import (Candidato, ConjuntoCandidatos, InfoExtramuestral,
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def _repro():
+    return subprocess.run([sys.executable, os.path.join(ROOT, "bugs", "BUG-0268-repro", "repro.py")],
+                          capture_output=True, text=True, timeout=900,
+                          env={**os.environ, "PYTHONPATH": os.path.join(ROOT, "src"),
+                               "ART_NO_VIEWER": "1"})
+
+
 def test_bug_0268_repro_passes():
-    """Both manifestations, on the series of the report (silver production of
-    New Spain, 1739): the ladder recommends 1b and Call 2 fixes 1739x2."""
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "bugs", "BUG-0268-repro", "repro.py")],
-                       capture_output=True, text=True, timeout=900,
-                       env={**os.environ, "PYTHONPATH": os.path.join(ROOT, "src"),
-                            "ART_NO_VIEWER": "1"})
-    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
-    assert "recommended: 1b" in r.stdout and "CERRADO" in r.stdout
+    """The two manifestations that were fixed, on the series of the report
+    (1739): the ladder recommends 1b and Call 2 does not fix a step. The bug
+    was reopened on 11 Dec 2026 with a third one, tracked below."""
+    r = _repro()
+    assert "recommended: 1b" in r.stdout, r.stdout[-2000:] + r.stderr[-2000:]
+    assert "recomienda 1a" not in r.stdout
+    assert "lo extramuestral fija un escalón por la fecha" not in r.stdout
+
+
+@pytest.mark.xfail(strict=True, reason="BUG-0268 reopened: with only a step in "
+                   "the set, an event declared transitory fixes it and does not say so")
+def test_bug_0268_third_manifestation_is_closed():
+    r = _repro()
+    assert r.returncode == 0 and "CERRADO" in r.stdout
 
 
 def _cand(n, aic, wald_p, fecha="1739"):

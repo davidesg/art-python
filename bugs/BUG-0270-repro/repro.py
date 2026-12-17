@@ -30,13 +30,20 @@ d = tempfile.mkdtemp()
 f = os.path.join(d, "Moncloa_m03.pre")
 shutil.copy(os.path.join(HERE, "Moncloa_m03.pre"), f)
 abierto = []
+# incident_configurations takes the episode by its observation in the space of
+# the residuals (`at`), not by date; `at=0` is the episode of largest |z|, which
+# here is 08/2010. Until BUG-0273 the call carried `date=`, which it does not
+# have, and it was dropped in silence: the repro passed by that coincidence.
 for tool, kw in (("guided_intervention", dict(inp_path=f, date="08/2010")),
-                 ("incident_configurations", dict(inp_path=f, date="08/2010"))):
+                 ("incident_configurations", dict(inp_path=f, at=0))):
     t = call(tool, **kw)
     cae = "Traceback" in t or "max() iterable" in t
     dice = "Ninguna configuración de escalones" in t
-    print(f"{tool}: traceback={cae} says_why={dice}")
-    if cae or not dice:
+    # incident_configurations does not name the episode it analyses (only the
+    # others, by observation): the date is checked where it is written
+    fecha = "08/2010" in t or tool == "incident_configurations"
+    print(f"{tool}: traceback={cae} says_why={dice} names 08/2010={fecha}")
+    if cae or not dice or not fecha:
         abierto.append(tool)
 shutil.rmtree(d, ignore_errors=True)
 if abierto:

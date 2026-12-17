@@ -25,6 +25,22 @@ registers the start of every configuration it builds, not only the date it
 received, and a step whose gain test proposes the reduction registers the
 impulse on the model before it.
 
+**A tool called with an argument it does not have is refused (BUG-0273).** A
+misspelt or invented parameter (`umbral_activos`, a duration given in a
+parameter that did not exist) was dropped before the tool ran and the answer
+came back as if it had been used. Now the call is an error that names the
+argument and lists the ones the tool takes; nothing runs. It covers the 52
+tools. A call with the right arguments answers as before.
+
+**The LR of two nested models stays in the guion as a test (BUG-0275).**
+`compare_versions` computed the LR of a model against the one that restricts
+it (the test of an intervention, of one more parameter) and only printed it;
+it ended in free text, copied by hand from two rounded likelihoods, or
+nowhere. It now writes a row in `contrastes` of the entry of the richer
+model: hypothesis, statistic, degrees of freedom, critical values, verdict
+and the model it is a restriction of. Its last line says whether it is on
+record. Without `guion_path` the guion of the model's folder is used.
+
 **A new annual series starts its axis at the decade.** The second field of
 the header of an annual `.inp` is not a period: fue (C) reads it as the number
 of years it adds before the first observation on the time axis of its graphs.
