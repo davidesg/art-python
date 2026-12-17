@@ -1,0 +1,134 @@
+************************************************
+* Input file for program FUE                   *
+* DOCTYPE ATSW-interface SYSTEM                *
+************************************************
+
+** Frequency of time series: either 1(A), 4(Q) or 12(M):
+ 1
+** Number of observations and starting date of time series:
+ 92  1 1714 SYN
+** Number of deterministic variables (including seasonal components):
+1
+**
+step 1781
+**
+0
+**
+0.0  1
+**
+0
+** Number and orders of regular AR operators:
+0
+** Number and orders of annual AR operators:
+0
+** Number and orders of regular MA operators:
+1 1
+**
+0.0  1
+** Number and orders of anual MA operators:
+0
+** Number and frequencies of regular AR(2) operators with fixed frequency:
+0
+** Number and frequencies of regular MA(2) operators with fixed frequency:
+0
+** Mean parameter (mu):
+1.65 1
+** Box-Cox lambda, m. Regular differences and complete annual differences:
+ 0.00  1  0
+** Individual factors of the annual difference (starting at freq 0.0):
+ 0
+** ACF/PACF bands (0 Automatic) and reescaling factor:
+ 0 100.00
+** Time series (stochastic and non-standard deterministic variables):
+6254.1536
+4800.0324
+5109.5613
+4880.0667
+4720.2769
+4686.3395
+3815.0482
+3780.8193
+3494.7691
+5120.7312
+5336.8403
+5219.2013
+5144.3693
+4859.4131
+4398.8851
+4283.8966
+4592.2817
+4547.7659
+5137.1043
+5109.0390
+5207.9165
+6275.9205
+6774.6099
+6514.9961
+6491.5046
+7003.7947
+8809.3335
+8694.1775
+8605.1606
+9768.0474
+9007.9362
+8868.5984
+9935.3197
+10766.4472
+11056.3110
+12100.0898
+9012.5227
+10251.8561
+9378.2938
+7935.5262
+8316.6431
+9132.3096
+8840.9489
+7984.3995
+8140.5952
+8228.1491
+9763.7534
+10776.7580
+11192.1372
+12858.3210
+12780.0276
+11734.5169
+12721.3422
+13788.8501
+13690.8691
+12770.2746
+13314.1463
+10288.2116
+11284.3009
+12109.1694
+10279.8810
+10521.6766
+9620.4073
+10630.0077
+8640.1723
+7943.2946
+8731.0175
+11627.6039
+13597.4452
+13086.7143
+13793.2556
+13113.8113
+15881.2060
+14162.5543
+14970.7751
+13562.0489
+16093.7547
+16322.5838
+15928.3748
+13404.6512
+16397.0684
+18108.9847
+20001.3591
+23045.4227
+24346.3536
+23070.7357
+21478.1992
+19995.6836
+23634.8989
+20462.2650
+19481.8217
+19118.2806

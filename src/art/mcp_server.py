@@ -1443,6 +1443,51 @@ def _aplica_carril_por_carpeta():
             t.fn = w
 
 
+def _rechaza_argumentos_desconocidos():
+    """Una herramienta llamada con un argumento que no existe da ERROR, y el
+    error lo nombra y lista los que admite (BUG-0273).
+
+    FastMCP valida los argumentos con un modelo de pydantic que saca de la
+    firma, y ese modelo IGNORA lo que no conoce: un parámetro mal escrito
+    (`umbral_activos`) o inventado (`evento_hasta` antes de existir) se tiraba
+    antes de ejecutar y la respuesta llegaba como si se hubiera usado. Quien
+    llama es casi siempre el asistente, y en autónomo nadie mira la llamada.
+
+    Se hace una vez, con todas las herramientas registradas: a cada modelo de
+    argumentos se le pone delante una comprobación de los nombres. El esquema
+    que ve el cliente no cambia.
+    """
+    for t in mcp._tool_manager.list_tools():
+        base = t.fn_metadata.arg_model
+        if base.__dict__.get("argumentos_comprobados"):
+            continue
+        conocidos = set(base.model_fields)
+        conocidos |= {f.alias for f in base.model_fields.values() if f.alias}
+
+        def model_validate(cls, obj, *args, _c=frozenset(conocidos),
+                           _n=t.name, **kwargs):
+            # FastMCP valida con `arg_model.model_validate(argumentos)`: se
+            # miran los nombres ANTES, sin importar pydantic (BUG-0191: art
+            # no lo declara; llega con `mcp`).
+            if isinstance(obj, dict):
+                sobran = sorted(k for k in obj if k not in _c)
+                if sobran:
+                    raise ValueError(
+                        "`%s` no tiene %s %s. No se ha ejecutado. Admite: %s."
+                        % (_n,
+                           "el argumento" if len(sobran) == 1 else "los argumentos",
+                           ", ".join("`%s`" % k for k in sobran),
+                           ", ".join("`%s`" % k for k in sorted(_c)) or "ninguno"))
+            return super(cls, cls).model_validate(obj, *args, **kwargs)
+
+        t.fn_metadata.arg_model = type(base)(
+            base.__name__, (base,),
+            {"__module__": base.__module__,
+             "argumentos_comprobados": True,
+             "__annotations__": {"argumentos_comprobados": "typing.ClassVar[bool]"},
+             "model_validate": classmethod(model_validate)})
+
+
 def _figuras_por_carril(fn):
     """Aplica `_figuras_del_carril` a la salida de una herramienta con `modo`.
 
@@ -10209,7 +10254,13 @@ def compare_versions(inp_path_a: str, inp_path_b: str,
     inp_path_b  : .inp file for model B (alternative / richer)
     lam_a       : Box-Cox lambda for model A (0.0 = log)
     lam_b       : Box-Cox lambda for model B (0.0 = log)
-    guion_path  : (optional) guion.json — unused currently, reserved
+    guion_path  : guion.json. El LR de dos modelos anidados y comparables
+                  QUEDA COMO CONTRASTE en la entrada del modelo más rico
+                  (campo `contrastes`: hipótesis, estadístico, g.l., críticos,
+                  veredicto y de qué modelo es restricción). Sin él se usa el
+                  guion de la carpeta del modelo. No lo copies a mano: la
+                  última línea dice si consta. Repetir la llamada AÑADE otra
+                  corrida (BUG-0275).
     """
     try:
         from mcp.types import TextContent, ImageContent
@@ -10440,6 +10491,39 @@ def compare_versions(inp_path_a: str, inp_path_b: str,
         else:
             lr_lines = ["Modelos no anidados — test LR no aplicable."]
 
+        # ── El LR, al guion (BUG-0275) ─────────────────────────────────────
+        # El LR de un modelo frente al que lo restringe —el contraste de una
+        # intervención, de un parámetro de más— se imprimía y no quedaba en
+        # ningún sitio: acababa en texto libre, copiado a mano de dos
+        # verosimilitudes redondeadas, o no acababa. Lo escribe quien lo
+        # calculó, en la entrada del modelo MÁS RICO, como `formal_tests`
+        # escribe los suyos. Un par no anidado, de verosimilitudes no
+        # comparables o con LR negativo no escribe nada.
+        nota_guion = ""
+        if nested in ("A_in_B", "B_in_A") and lr >= 0:
+            from art.describe import _fila_contraste
+            rico_es_b = nested == "A_in_B"
+            n_rico, n_rest = (name_b, name_a) if rico_es_b else (name_a, name_b)
+            l_rico, l_rest = (lb, la) if rico_es_b else (la, lb)
+            cambios = (_spec_diff(spec_a, spec_b) if rico_es_b
+                       else _spec_diff(spec_b, spec_a))
+            crit = {k: float(sp_stats.chi2.ppf(q, df))
+                    for k, q in (("10%", 0.90), ("5%", 0.95), ("1%", 0.99))}
+            fila = _fila_contraste(
+                "LR anidado",
+                f"H0: `{n_rest}` basta — lo que `{n_rico}` lleva de más es "
+                f"cero ({', '.join(cambios) if cambios else 'sin cambio de estructura'})",
+                float(lr),
+                ("se rechaza H0: lo añadido es significativo" if pval < 0.05
+                 else "no se rechaza H0: lo añadido no es significativo"),
+                nombre="LR", crit=crit, gl=int(df), p=float(pval),
+                restringido=n_rest, loglik_restringido=float(l_rest),
+                loglik=float(l_rico))
+            nota_guion = _resultados_al_guion(
+                inp_path_b if rico_es_b else inp_path_a,
+                mb if rico_es_b else ma, guion_path, "contrastes", [fila],
+                "LR")
+
         # ── Stats comparison table ─────────────────────────────────────────
         def _fmt(v, fmt=".2f"):
             return f"{v:{fmt}}" if v is not None else "—"
@@ -10524,6 +10608,8 @@ def compare_versions(inp_path_a: str, inp_path_b: str,
             f"",
             "### Estadísticos",
         ] + tbl + [""] + lr_lines
+        if nota_guion:
+            lines += ["", nota_guion]
 
         items = [TextContent(type="text", text="\n".join(lines))]
         if b64:
@@ -13762,6 +13848,7 @@ def _cli_flags():
 
 
 _aplica_carril_por_carpeta()
+_rechaza_argumentos_desconocidos()
 
 
 def main():
