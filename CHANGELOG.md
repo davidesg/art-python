@@ -4,7 +4,7 @@ This monorepo ships **art-tseries** (Box-Jenkins-Treadway toolkit + MCP server, 
 the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 `bugs/` for the full reports. Release tags: `art-v*` (art-tseries), `atsw-v*` (atsw).
 
-## art-tseries — unreleased
+## art-tseries 0.2.7 — unreleased
 
 **Extra-sample information declares the duration of an event (BUG-0271).**
 `guided_intervention` and `incident_configurations` take `evento_hasta`, the
@@ -204,8 +204,6 @@ longer show the defect (0054, 0060: exit 2), an invariant tested the wrong way
 (0067, 0090 under fdhess), files read relative to the current folder (0006,
 0007, 0082, 0087), and two bugs without `repro.py` (0206, 0241). All match
 now: 112 fixed bugs exit 0, the open ones 1.
-
-## art-tseries — unreleased
 
 **No personal paths in what ships.** The 0.2.6 wheel carries the bug register
 (`art/material/bugs`, which the MCP serves), and eight of its reports named
