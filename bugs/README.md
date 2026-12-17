@@ -4,7 +4,7 @@ In-repo bug tracker for **ART (art-tseries)**.  One Markdown file per bug (`BUG-
 
 New report: `art-bug new` (or copy `TEMPLATE.md`).  Validate: `art-bug check`.  A fix commit references the id, e.g. `fix(pipeline): BUG-0001 …`.
 
-**269 report(s), 6 open.**
+**271 report(s), 7 open.**
 
 | id | status | sev | component | title | fixed in |
 |----|--------|-----|-----------|-------|----------|
@@ -13,6 +13,7 @@ New report: `art-bug new` (or copy `TEMPLATE.md`).  Validate: `art-bug check`.  
 | [BUG-0237](BUG-0237-puerta-de-adecuacion-sin-correccion-multiple.md) | open | medium | diagnosis | La puerta de adecuación declara «todavía NO es adecuado» a 5 de 21 modelos VERDADEROS: varios contrastes al 5 % sin corrección por multiplicidad (Q en 12/24/36/39, JB, media, estacionalidad residual) | — |
 | [BUG-0240](BUG-0240-c-candidatos-por-mlp-en-la-senal-mas-ruido.md) | open | medium | identification (C) | El identificador en C (atsw-gui) acierta el 18 % del ARMA(1,1) señal + ruido (0,95/0,7) frente al 64 % de art-python: sus candidatos salen del MLP y no de los filtros de corte | — |
 | [BUG-0268](BUG-0268-la-escalera-recomienda-el-escal-n-1a-que-falla-t.md) | open | high | interventions | La escalera recomienda el escalón (1a) que falla Treadway frente al impulso que lo pasa cuando ningún peldaño es adecuado por falta de ARMA | unreleased |
+| [BUG-0272](BUG-0272-el-escalon-de-un-omega-queda-sin-lectura-y-lo-permanente-salta-a-x2.md) | open | medium | interventions | El escalón de un solo ω queda sin lectura de ganancia en la Llamada 2, y declarado PERMANENTE se salta y se fija fecha×2 | — |
 | [BUG-0274](BUG-0274-la-llamada-2-rechaza-una-fecha-declarada-si-su-residuo-no-pasa-el-umbral.md) | open | medium | interventions | La Llamada 2 rechaza una fecha declarada con su información extramuestral si el residuo de esa fecha no pasa el umbral — lo declarado no gobierna la entrada | — |
 | [BUG-0001](BUG-0001-mu-collapse-rescale.md) | fixed | high | inp-builder | Rescaling ×100 + μ seeded at 0 collapses the mean to ~0 and grows a spurious near-unit AR root | 0.1.2 |
 | [BUG-0002](BUG-0002-over-differencing-kpss.md) | fixed | medium | identification | guided_identification over-specifies d — KPSS overrides a strong ADF rejection of the unit root | 0.1.2 |
@@ -270,6 +271,7 @@ New report: `art-bug new` (or copy `TEMPLATE.md`).  Validate: `art-bug check`.  
 | [BUG-0267](BUG-0267-guided-intervention-construye-una-forma-sin-pasa.md) | fixed | high | mcp-tools | guided_intervention construye una forma sin pasar por la Llamada 2, y la diagnosis sugiere esa forma (pulse) cuando la Llamada 2 dice escalón | unreleased |
 | [BUG-0269](BUG-0269-las-figuras-de-los-nodos-box-cox-serie-a-d-ident.md) | fixed | medium | mcp-tools | Las figuras de los nodos (Box-Cox, serie a d, identificación) se escriben en el temporal compartido y el guion no las referencia; ninguna herramienta vuelve a dibujar la figura de una versión del guion | unreleased |
 | [BUG-0270](BUG-0270-con-d-2-y-un-extremo-aislado-las-configuraciones-se-caen.md) | fixed | medium | interventions | Con d=2 y un extremo aislado no hay configuración de escalones, y guided_intervention (Llamada 2) e incident_configurations se caen con «max() iterable argument is empty» | unreleased |
+| [BUG-0271](BUG-0271-lo-extramuestral-no-puede-declarar-la-duracion-de-un-suceso-transitorio.md) | fixed | medium | interventions | Lo extramuestral no puede declarar la DURACIÓN de un suceso transitorio, y la Llamada 2 fija siempre la configuración transitoria más corta aunque quede fuera de banda | unreleased |
 | [BUG-0273](BUG-0273-las-herramientas-aceptan-en-silencio-argumentos-que-no-existen.md) | fixed | medium | mcp-tools | Las herramientas MCP aceptan en silencio argumentos que no existen — un parámetro mal escrito o inventado se descarta y la respuesta llega como si se hubiera usado | unreleased (after 0.2.6) |
 | [BUG-0275](BUG-0275-el-lr-de-una-intervencion-no-queda-como-contraste-en-el-guion.md) | fixed | medium | guion | El LR de una intervención (modelo sin ella frente a modelo con ella) no queda como contraste en el guion | unreleased (after 0.2.6) |
 | [BUG-0020](BUG-0020-the-boxcox-lambda-for-IPC_ES-flipped-from-1-to-0.md) | wontfix | low | identification | art now picks lambda=0 for IPC_ES where on 2026-08-07 it picked lambda=1 — the first rung of the identification moved | — |
