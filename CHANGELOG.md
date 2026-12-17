@@ -4,6 +4,17 @@ This monorepo ships **art-tseries** (Box-Jenkins-Treadway toolkit + MCP server, 
 the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 `bugs/` for the full reports. Release tags: `art-v*` (art-tseries), `atsw-v*` (atsw).
 
+## atsw 2.2.0 — unreleased
+
+**janus joins the suite.** `pip install atsw` now brings `janus-tseries`, the
+assistant of forecasting and tracking: it computes no forecast, it reads the
+files the engines write, judges a larger model by its out-of-sample forecasts,
+keeps the tracking of a service and checks the written case of a series
+against its sheets and its guion. `atsw-mcp` registers it with the other
+three (art, mtram, sima). The preflight installs it, asks it for its version,
+starts its server and runs a comparison of two evaluations; its battery runs
+with the other seven against what pip installed.
+
 ## art-tseries — unreleased
 
 **A new annual series starts its axis at the decade.** The second field of

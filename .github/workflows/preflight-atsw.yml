@@ -45,6 +45,7 @@ on:
       drvec_ref: {description: "rama de drvec-python", default: main}
       drtran_ref: {description: "rama de drtran-python", default: master}
       sima_ref: {description: "rama de sima-python", default: main}
+      janus_ref: {description: "rama de janus-python", default: main}
       suites: {description: "con origen pypi: además, las suites completas en macOS y Windows (1-2 h)", type: boolean, default: false}
 
 env:
@@ -144,19 +145,21 @@ jobs:
       - uses: actions/checkout@v4
         with: {repository: davidesg/sima-python, ref: "${{ inputs.sima_ref }}", path: sima}
       - uses: actions/checkout@v4
+        with: {repository: davidesg/janus-python, ref: "${{ inputs.janus_ref }}", path: janus}
+      - uses: actions/checkout@v4
         with: {repository: davidesg/drvec-python, ref: "${{ inputs.drvec_ref }}", path: drvec}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: Construir
         run: |
           pip install build
-          for p in pyfug art drtran sima art/atsw-suite; do
+          for p in pyfug art drtran sima janus art/atsw-suite; do
             sed -i -E 's/^(version *= *"[^"]*)\.dev[0-9]+"/\1"/' $p/pyproject.toml
             grep -m1 '^version' $p/pyproject.toml
           done
           (cd art && python tools/sync_material.py)
           (cd sima && python tools/sync_material.py)
-          for p in pyfug art drtran sima art/atsw-suite; do python -m build --wheel --outdir wh $p; done
+          for p in pyfug art drtran sima janus art/atsw-suite; do python -m build --wheel --outdir wh $p; done
           # la rueda pura de drvec (sin su C): la de Alpine, que no tiene binaria
           sed -i -E 's/^(version *= *"[^"]*)\.dev[0-9]+"/\1"/' drvec/pyproject.toml
           DRVEC_NO_C=1 python -m build --wheel --outdir wh drvec
@@ -198,7 +201,7 @@ jobs:
           if [ "$ORIGEN" = pypi ]; then
             A="atsw${ATSW_V:+==$ATSW_V}"
             $PY -m pip download -q --no-cache-dir --no-deps --only-binary :all: -d wh \
-              "$A" fue pyfug drvarma drvec art-tseries drtran sima-tseries
+              "$A" fue pyfug drvarma drvec art-tseries drtran sima-tseries janus-tseries
             ls wh
             $PY -m pip install --no-cache-dir --only-binary fue,drvarma,drvec "$A"
           else
@@ -206,7 +209,7 @@ jobs:
             $PY -m pip install --find-links wh --only-binary fue,drvarma,drvec "atsw==$V"
           fi
           $PY -m pip check
-          $PY -m pip list | grep -i -E '^(fue|pyfug|drvarma|drvec|art-tseries|drtran|sima-tseries|atsw) '
+          $PY -m pip list | grep -i -E '^(fue|pyfug|drvarma|drvec|art-tseries|drtran|sima-tseries|janus-tseries|atsw) '
       - name: Pruebas
         shell: bash
         run: |
@@ -245,7 +248,7 @@ jobs:
               /venv/bin/pip install -q --upgrade pip
               if [ "$ORIGEN" = pypi ]; then
                 A="atsw${ATSW_V:+==$ATSW_V}"
-                /venv/bin/pip download -q --no-cache-dir --no-deps -d wh "$A" pyfug art-tseries drtran sima-tseries
+                /venv/bin/pip download -q --no-cache-dir --no-deps -d wh "$A" pyfug art-tseries drtran sima-tseries janus-tseries
                 /venv/bin/pip download -q --no-cache-dir --no-deps --only-binary :all: -d wh fue drvarma drvec
                 ls wh
                 /venv/bin/pip install --no-cache-dir --only-binary fue,drvarma,drvec "$A"
@@ -269,7 +272,7 @@ jobs:
       matrix:
         os: [macos-15, macos-15-intel, windows-latest]
         python: ["3.12"]
-        suite: [fue, pyfug, drvarma, drvec, drtran, sima, art]
+        suite: [fue, pyfug, drvarma, drvec, drtran, sima, janus, art]
     env:
       DRVEC_TEST_INSTALLED: "1"
     steps:
@@ -288,7 +291,7 @@ jobs:
           $PY -m pip install --no-cache-dir --only-binary fue,drvarma,drvec "atsw${ATSW_V:+==$ATSW_V}"
           $PY -m pip install -q --no-cache-dir pytest statsmodels pandas openpyxl
           $PY -m pip check
-          $PY -m pip list | grep -i -E '^(fue|pyfug|drvarma|drvec|art-tseries|drtran|sima-tseries|atsw) '
+          $PY -m pip list | grep -i -E '^(fue|pyfug|drvarma|drvec|art-tseries|drtran|sima-tseries|janus-tseries|atsw) '
           $PY -c "import shutil, sysconfig; shutil.copy('atsw-suite/preflight/canario.py', sysconfig.get_paths()['purelib'])"
           $PY -c "import fue._engine as F, drvarma._engine as D; print('motores: fue', F.engine_backend(), '| drvarma', D.engine_backend())"
           $PY -c "from drvec import c_engine as V
@@ -306,6 +309,7 @@ jobs:
             drvec)   R=drvec-python;   T="v$(v drvec)" ;;
             drtran)  R=drtran-python;  T="v$(v drtran)" ;;
             sima)    R=sima-python;    T="sima-v$(v sima-tseries)" ;;
+            janus)   R=janus-python;   T="v$(v janus-tseries)" ;;
             art)     R=art-python;     T="art-v$(v art-tseries)" ;;
           esac
           # los ficheros tal como están en el repo: con el autocrlf de Windows

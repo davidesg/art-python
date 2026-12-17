@@ -6,7 +6,7 @@ que el workflow busca: «ok ...» o «FUERA DEL VENV {...}»."""
 import os
 import sys
 
-MODS = ("fue", "pyfug", "drvarma", "drvec", "drtran", "sima", "art")
+MODS = ("fue", "pyfug", "drvarma", "drvec", "drtran", "sima", "art", "janus_tseries")
 VENV = os.path.normcase(os.path.realpath(sys.prefix)) + os.sep
 
 

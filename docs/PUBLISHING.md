@@ -22,9 +22,15 @@ test que el workflow hace antes de publicar.
 | **art-tseries** | `ART/art-python` | `.github/workflows/publish-art.yml` | `art-v*` | **con smoke test** antes de publicar |
 | **drtran** | `drtran-python` | `.github/workflows/publish.yml` | `v*` | puro Python, sobre fue y drvarma; servidor `mtram` |
 | **sima-tseries** | `sima-python` | `.github/workflows/publish-sima.yml` | `sima-v*` | puro Python, sobre drvarma y drvec; servidor `sima` (su `docs/PUBLISHING.md`) |
+| **janus-tseries** | `janus-python` | `.github/workflows/publish.yml` | `v*` | **desde atsw 2.2.0**; puro Python, sin dependencias de la suite: lee los ficheros que escriben los motores; servidor `janus` (su `docs/PUBLISHING.md`) |
 | **atsw** | `ART/art-python` (`atsw-suite/`) | `.github/workflows/publish-atsw.yml` | `atsw-v*` | meta-paquete |
 
-**drvec, el último en entrar.** Su primera publicación necesita en PyPI un
+**janus, el último en entrar (atsw 2.2.0).** Como drvec en su día, su primera
+publicación pide en PyPI un *trusted publisher* **pendiente** (proyecto
+`janus-tseries`, propietario `davidesg`, repositorio `janus-python`, workflow
+`publish.yml`, entorno `pypi`) y en el repositorio un entorno `pypi`.
+
+**drvec, el anterior.** Su primera publicación necesita en PyPI un
 *trusted publisher* **pendiente**, porque el proyecto aún no existe: en
 <https://pypi.org/manage/account/publishing/>, *Add a new pending publisher*,
 GitHub, proyecto `drvec`, propietario `davidesg`, repositorio `drvec-python`,
@@ -43,18 +49,19 @@ entorno `pypi`.
 **Orden de publicación** (respeta dependencias):
 
 ```
-fue → pyfug → drvarma → drvec → art-tseries → drtran → sima-tseries → atsw
+fue → pyfug → drvarma → drvec → art-tseries → drtran → sima-tseries → janus-tseries → atsw
 ```
 
 drvarma pide fue; drvec, fue y drvarma; art, fue y pyfug; drtran, fue y
-drvarma; sima-tseries, fue, pyfug, drvarma y drvec (y art con `[raw]`). Cada
+drvarma; sima-tseries, fue, pyfug, drvarma y drvec (y art con `[raw]`); janus-tseries no pide ninguno (su
+extra `sheets`, fue y pyfug). Cada
 paquete se etiqueta cuando los que pide ya están en PyPI: el smoke test de su
 workflow instala desde PyPI, y fallaría. Sólo hace falta el paquete que
 cambia; los demás se quedan donde están.
 
 ## 1. Validar SIN publicar — `workflow_dispatch`
 
-Los ocho workflows tienen `workflow_dispatch`, y el job que publica está
+Los nueve workflows tienen `workflow_dispatch`, y el job que publica está
 condicionado a la etiqueta:
 
 ```yaml
@@ -92,7 +99,7 @@ El workflow construye, hace el smoke test, y sólo entonces publica con OIDC. Si
 el smoke test falla, la publicación **se detiene**, que es lo correcto: mejor una
 versión bloqueada que una publicada que nadie puede instalar.
 
-Para fue, pyfug, drvarma, drvec y drtran la etiqueta es `v*` (cada uno es el
+Para fue, pyfug, drvarma, drvec, drtran y janus la etiqueta es `v*` (cada uno es el
 único paquete de su repositorio); para sima, `sima-v*`; para `atsw`, `atsw-v*`.
 
 ## 3. TestPyPI: cuándo sí y cuándo no
@@ -130,7 +137,7 @@ si se quiere que la suite arrastre los arreglos hay que:
    y corre `atsw-suite/preflight/pruebas.py`,
 4. etiquetar `atsw-v*`,
 5. repetir el preflight con `origen = pypi` y `suites` marcado: es la prueba de
-   lo publicado, y con `suites` corre además las siete suites completas en
+   lo publicado, y con `suites` corre además las ocho suites completas en
    macOS (arm64 e Intel) y Windows contra lo que pip instaló (1-2 h). Un job
    que GitHub cancela sin llegar a correrlo («not acquired by Runner… capacity
    constraints», falta de Macs) no es un fallo: se relanza con

@@ -7,11 +7,12 @@
    (musllinux) drvec no tiene rueda binaria: va la pura, y su C no se pide.
    Desde fue 0.1.20, drvarma 0.3.2 y drvec 0.1.1 (atsw 2.1.1) el Mac Intel
    tiene sus ruedas binarias (macOS 11) como las demás plataformas.
-3. Asistentes: los tres servidores arrancan y los comandos responden.
+3. Asistentes: los cuatro servidores arrancan y los comandos responden.
 4. Funcionamiento: art estima, mtram estima una transferencia, sima reproduce
    el VAR(1) restringido de Lütkepohl y Poskitt (logL -669.129921) por las
    dos rutas, y el VEC de r = 1 del E1 de Lütkepohl (logL 750.524709), con el
-   rango del bootstrap que el ejemplo trae en caché.
+   rango del bootstrap que el ejemplo trae en caché; janus compara dos
+   evaluaciones de origen móvil y da su veredicto.
 
     python pruebas.py DATA_DIR WHEELS_DIR   # sale con 1 si algo falla
 
@@ -49,10 +50,11 @@ for w in os.listdir(WHEELS):
     if w.endswith(".whl"):
         dist, v = w.split("-")[:2]
         esperado[dist.replace("_", "-").lower()] = v
-for dist in ("fue", "pyfug", "drvarma", "drvec", "art-tseries", "drtran", "sima-tseries", "atsw"):
+for dist in ("fue", "pyfug", "drvarma", "drvec", "art-tseries", "drtran", "sima-tseries",
+             "janus-tseries", "atsw"):
     check(f"rueda de {dist} construida", dist in esperado)
 modulo = {"fue": "fue", "pyfug": "pyfug", "drvarma": "drvarma", "drvec": "drvec", "art-tseries": "art",
-          "drtran": "drtran", "sima-tseries": "sima"}
+          "drtran": "drtran", "sima-tseries": "sima", "janus-tseries": "janus_tseries"}
 for dist, v in sorted(esperado.items()):
     check(f"{dist} {v}", version(dist) == v, f"instalado {version(dist)}")
     if dist in modulo:
@@ -88,13 +90,15 @@ for dist in ("fue", "drvarma") + (() if SIN_C_DRVEC else ("drvec",)):
     check(f"{dist}: rueda binaria", tags and not pura and "none-any" not in tags[0], ", ".join(tags))
 
 print("3. Asistentes")
-for mod, minimo in (("art.mcp_server", 30), ("drtran.mcp_server", 10), ("sima.mcp_server", 20)):
+for mod, minimo in (("art.mcp_server", 30), ("drtran.mcp_server", 10), ("sima.mcp_server", 20),
+                    ("janus_tseries.mcp_server", 17)):
     n = len(asyncio.run(importlib.import_module(mod).mcp.list_tools()))
     check(f"{mod}: {n} herramientas", n >= minimo)
 # los comandos del ENTORNO, no los que haya en el PATH (otra instalación)
 scripts = sysconfig.get_paths()["scripts"]
 for cmd, dist in ((["art-mcp", "--version"], "art-tseries"), (["mtram", "--version"], "drtran"),
-                  (["sima", "--version"], "sima-tseries"), (["atsw-mcp", "--help"], None)):
+                  (["sima", "--version"], "sima-tseries"), (["janus", "--version"], "janus-tseries"),
+                  (["atsw-mcp", "--help"], None)):
     exe = shutil.which(cmd[0], path=scripts)
     try:
         p = subprocess.run([exe, cmd[1]], capture_output=True, text=True, timeout=120)
@@ -189,6 +193,23 @@ if not SIN_C_DRVEC:
     check("drvec: bootstrap por su C", pv.engine == "c" and pv.extra.get("source") == "bundled"
           and all(len(bs.reps) == 10 for bs in rt.bootstraps),
           f"{pv.engine} {pv.extra.get('source')} {pv.extra.get('elapsed', 0):.1f} s")
+
+# janus no estima: lee evaluaciones de origen móvil. Dos de 40 orígenes a un
+# paso, la segunda con errores un 30 % menores: tiene que quedarse con ella.
+from janus_tseries import mcp_server as J
+import random
+rnd = random.Random(7)
+ev = {"a": os.path.join(tmp, "eval_a.csv"), "b": os.path.join(tmp, "eval_b.csv")}
+filas = [(100 + g, 100.0 + 0.1 * g, rnd.gauss(0, 1)) for g in range(40)]
+for k, escala in (("a", 1.0), ("b", 0.7)):
+    with open(ev[k], "w", encoding="utf-8") as f:
+        f.write("origin,horizon,actual,forecast,error\n")
+        for g, y, e in filas:
+            f.write(f"{g},1,{y:.6f},{y - escala * e:.6f},{escala * e:.6f}\n")
+cf = J.compare_forecasts(ev["a"], ev["b"], "Y", label_yardstick="univariate", label_model="transfer")
+check("janus compare_forecasts", "transfer against univariate" in cf and "40 origins" in cf
+      and "0.700" in cf, cf.splitlines()[0][:70] if cf else "")
+check("janus: el protocolo del caso, versión 2", "version 2" in J.case_protocol()[:400])
 
 print()
 print("TODO BIEN" if not fallos else f"FALLAN {len(fallos)}: " + "; ".join(fallos))

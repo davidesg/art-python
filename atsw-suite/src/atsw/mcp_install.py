@@ -1,10 +1,10 @@
-"""Register the suite's three MCP assistants in one command.
+"""Register the suite's four MCP assistants in one command.
 
 WHY THIS EXISTS, AND WHAT IT IS NOT. In MCP a server cannot install or register
 other servers: the client starts the processes, and only the client's own
 configuration decides which. So there is no "umbrella MCP" in the literal sense,
-and this is not one — it is a setup command that writes the three entries for
-you, so the user runs one thing instead of three.
+and this is not one — it is a setup command that writes the four entries for
+you, so the user runs one thing instead of four.
 
 WHY NOT ONE MERGED SERVER. It is technically possible to mount all three into a
 single server, and it would be worse. An MCP client already shows every
@@ -31,6 +31,7 @@ SERVERS = {
     "art":   ("art-mcp", "one series: ARIMA + interventions (engine: fue)"),
     "mtram": ("mtram",   "transfer functions and networks, a DAG (engine: drtran)"),
     "sima":  ("sima",    "simultaneous VARMA and VEC (engines: drvarma, drvec)"),
+    "janus": ("janus",   "forecasting and tracking: reads what the engines write"),
 }
 
 
@@ -104,7 +105,7 @@ half-removed setup behind:
 2. UNINSTALL the packages. `pip uninstall atsw` removes ONLY the umbrella —
    it is a meta-package with no code of its own, so the seven components stay:
 
-       pip uninstall atsw fue pyfug art-tseries drtran drvarma drvec sima-tseries
+       pip uninstall atsw fue pyfug art-tseries drtran drvarma drvec sima-tseries janus-tseries
 
    If you installed into a dedicated virtualenv, which is the arrangement this
    command is happiest with, the whole of step 2 is:
@@ -121,7 +122,7 @@ then            python3 -m venv ~/.venvs/atsw && ~/.venvs/atsw/bin/pip install a
 
 
 def _remove(scope: str, dry_run: bool) -> int:
-    """Unregister the three assistants, plus the legacy `multiart` name."""
+    """Unregister the four assistants, plus the legacy `multiart` name."""
     known = set() if dry_run else _registered()
     # `multiart` was sima's name before the suite settled its naming; an install
     # that predates the rename leaves it pointing at a command that no longer
@@ -153,9 +154,9 @@ def _remove(scope: str, dry_run: bool) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         prog="atsw-mcp",
-        description="Register art, mtram and sima with Claude Code in one step.",
+        description="Register art, mtram, sima and janus with Claude Code in one step.",
         epilog="Not an MCP server itself: MCP has no mechanism for one server to "
-               "register another. This writes the three entries for you.")
+               "register another. This writes the four entries for you.")
     ap.add_argument("--scope", default="user", choices=["user", "project", "local"],
                     help="Claude Code scope for the registration (default: user)")
     ap.add_argument("--print-config", action="store_true",
@@ -164,7 +165,7 @@ def main(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true",
                     help="show the commands without running them")
     ap.add_argument("--remove", action="store_true",
-                    help="UNREGISTER the three assistants (and the legacy "
+                    help="UNREGISTER the four assistants (and the legacy "
                          "`multiart` name) instead of registering them. Does "
                          "not uninstall anything: see --uninstall-help.")
     ap.add_argument("--uninstall-help", action="store_true",
@@ -187,7 +188,8 @@ def main(argv=None) -> int:
         print("These assistants are not installed: %s\n"
               "  pip install atsw            (the whole suite)\n"
               "  pip install 'drtran[mcp]'   (mtram alone)\n"
-              "  pip install 'sima-tseries[raw]'  (sima alone)"
+              "  pip install 'sima-tseries[raw]'  (sima alone)\n"
+              "  pip install 'janus-tseries[mcp]' (janus alone)"
               % ", ".join(missing), file=sys.stderr)
 
     if not a.dry_run and shutil.which("claude") is None:
@@ -238,7 +240,11 @@ def main(argv=None) -> int:
               "  mtram  how X moves Y: transfer functions and networks\n"
               "  sima   everything moves everything: simultaneous VARMA, or a VEC\n"
               "mtram starts from art's .pre files, and hands over to sima when the\n"
-              "network it proposes contains a cycle — that is a test, not a taste.")
+              "network it proposes contains a cycle — that is a test, not a taste.\n"
+              "And across the three:\n"
+              "  janus  is the larger model kept? By its out-of-sample forecasts.\n"
+              "         And the tracking of a service: each new datum against its\n"
+              "         one-step forecast.")
     return 0
 
 

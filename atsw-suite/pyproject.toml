@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name            = "atsw"
-version         = "2.1.3"
-description     = "ATSW — A Time Series Workshop: the Box-Jenkins-Treadway suite (univariate exact-ML estimation, graphics, model building, transfer functions, multivariate VARMA and cointegrated VEC) with three MCP assistants for LLM-driven analysis"
+version         = "2.2.0"
+description     = "ATSW — A Time Series Workshop: the Box-Jenkins-Treadway suite (univariate exact-ML estimation, graphics, model building, transfer functions, multivariate VARMA and cointegrated VEC) with four MCP assistants for LLM-driven analysis: three that build models and one that judges them by their forecasts"
 readme          = "README.md"
 license         = { text = "GPL-2.0-or-later" }
 requires-python = ">=3.10"
@@ -219,6 +219,14 @@ dependencies = [
     # con factores distintos (BUG-0014: una α = Aψ cierta se rechazaba con
     # p = 0.0072), y las cachés de los ejemplos para drvarma 0.3.4.
     "sima-tseries[raw]>=0.2.4",  # simultaneous VARMA and VEC + MCP server (sima)
+    # Nuevo en atsw 2.2.0: janus, el asistente de previsión y seguimiento. No
+    # estima ni prevé: lee los ficheros que escriben los motores (el FORECAST
+    # REPORT de fuf, drtran, drvarma y drvec y sus evaluaciones de origen
+    # móvil), compara modelos por su previsión fuera de muestra, lleva el
+    # seguimiento de un servicio y comprueba el caso escrito de una serie
+    # contra sus hojas y su guion. No depende de ningún paquete de la suite;
+    # [mcp] trae su servidor. >=0.2.0: la primera versión publicada.
+    "janus-tseries[mcp]>=0.2.0",  # forecasting and tracking + MCP server (janus)
 ]
 
 # One console script, and deliberately nothing else. The umbrella INSTALLS; it
