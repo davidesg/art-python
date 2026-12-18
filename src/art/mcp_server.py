@@ -1443,6 +1443,51 @@ def _aplica_carril_por_carpeta():
             t.fn = w
 
 
+def _rechaza_argumentos_desconocidos():
+    """Una herramienta llamada con un argumento que no existe da ERROR, y el
+    error lo nombra y lista los que admite (BUG-0273).
+
+    FastMCP valida los argumentos con un modelo de pydantic que saca de la
+    firma, y ese modelo IGNORA lo que no conoce: un parámetro mal escrito
+    (`umbral_activos`) o inventado (`evento_hasta` antes de existir) se tiraba
+    antes de ejecutar y la respuesta llegaba como si se hubiera usado. Quien
+    llama es casi siempre el asistente, y en autónomo nadie mira la llamada.
+
+    Se hace una vez, con todas las herramientas registradas: a cada modelo de
+    argumentos se le pone delante una comprobación de los nombres. El esquema
+    que ve el cliente no cambia.
+    """
+    for t in mcp._tool_manager.list_tools():
+        base = t.fn_metadata.arg_model
+        if base.__dict__.get("argumentos_comprobados"):
+            continue
+        conocidos = set(base.model_fields)
+        conocidos |= {f.alias for f in base.model_fields.values() if f.alias}
+
+        def model_validate(cls, obj, *args, _c=frozenset(conocidos),
+                           _n=t.name, **kwargs):
+            # FastMCP valida con `arg_model.model_validate(argumentos)`: se
+            # miran los nombres ANTES, sin importar pydantic (BUG-0191: art
+            # no lo declara; llega con `mcp`).
+            if isinstance(obj, dict):
+                sobran = sorted(k for k in obj if k not in _c)
+                if sobran:
+                    raise ValueError(
+                        "`%s` no tiene %s %s. No se ha ejecutado. Admite: %s."
+                        % (_n,
+                           "el argumento" if len(sobran) == 1 else "los argumentos",
+                           ", ".join("`%s`" % k for k in sobran),
+                           ", ".join("`%s`" % k for k in sorted(_c)) or "ninguno"))
+            return super(cls, cls).model_validate(obj, *args, **kwargs)
+
+        t.fn_metadata.arg_model = type(base)(
+            base.__name__, (base,),
+            {"__module__": base.__module__,
+             "argumentos_comprobados": True,
+             "__annotations__": {"argumentos_comprobados": "typing.ClassVar[bool]"},
+             "model_validate": classmethod(model_validate)})
+
+
 def _figuras_por_carril(fn):
     """Aplica `_figuras_del_carril` a la salida de una herramienta con `modo`.
 
@@ -3165,6 +3210,7 @@ def incident_configurations(inp_path: str,
                             threshold: float = 2.5,
                             umbral_activo: float = 1.0,
                             evento_desde: str = "",
+                            evento_hasta: str = "",
                             evento_naturaleza: _Naturaleza = "",
                             evento_fuente: str = "",
                             aportada_por: str = "") -> list:
@@ -3221,6 +3267,9 @@ def incident_configurations(inp_path: str,
     umbral_activo     : |z| a partir del cual un residuo contiguo cuenta como
                         parte del suceso aunque no sea extremo (1,0)
     evento_desde      : fecha declarada de inicio, "QN/AAAA" — fija el arranque
+    evento_hasta      : ÚLTIMO período alterado en el nivel — fija la duración
+                        (BUG-0271): transitorio de desde a hasta = L+1
+                        escalones (L períodos y la vuelta); permanente = L
     evento_naturaleza : LAS TRES LECTURAS de un suceso en el nivel (o "" para
                         que decida el contraste):
                           `permanente`           el nivel se queda desplazado
@@ -3279,6 +3328,7 @@ def incident_configurations(inp_path: str,
                                      umbral_activo=umbral_activo)
         try:
             info = InfoExtramuestral(desde=evento_desde.strip(),
+                                     hasta=evento_hasta.strip(),
                                      naturaleza=evento_naturaleza.strip(),
                                      fuente=evento_fuente.strip(),
                                      aportada_por=aportada_por.strip())
@@ -10209,7 +10259,13 @@ def compare_versions(inp_path_a: str, inp_path_b: str,
     inp_path_b  : .inp file for model B (alternative / richer)
     lam_a       : Box-Cox lambda for model A (0.0 = log)
     lam_b       : Box-Cox lambda for model B (0.0 = log)
-    guion_path  : (optional) guion.json — unused currently, reserved
+    guion_path  : guion.json. El LR de dos modelos anidados y comparables
+                  QUEDA COMO CONTRASTE en la entrada del modelo más rico
+                  (campo `contrastes`: hipótesis, estadístico, g.l., críticos,
+                  veredicto y de qué modelo es restricción). Sin él se usa el
+                  guion de la carpeta del modelo. No lo copies a mano: la
+                  última línea dice si consta. Repetir la llamada AÑADE otra
+                  corrida (BUG-0275).
     """
     try:
         from mcp.types import TextContent, ImageContent
@@ -10440,6 +10496,39 @@ def compare_versions(inp_path_a: str, inp_path_b: str,
         else:
             lr_lines = ["Modelos no anidados — test LR no aplicable."]
 
+        # ── El LR, al guion (BUG-0275) ─────────────────────────────────────
+        # El LR de un modelo frente al que lo restringe —el contraste de una
+        # intervención, de un parámetro de más— se imprimía y no quedaba en
+        # ningún sitio: acababa en texto libre, copiado a mano de dos
+        # verosimilitudes redondeadas, o no acababa. Lo escribe quien lo
+        # calculó, en la entrada del modelo MÁS RICO, como `formal_tests`
+        # escribe los suyos. Un par no anidado, de verosimilitudes no
+        # comparables o con LR negativo no escribe nada.
+        nota_guion = ""
+        if nested in ("A_in_B", "B_in_A") and lr >= 0:
+            from art.describe import _fila_contraste
+            rico_es_b = nested == "A_in_B"
+            n_rico, n_rest = (name_b, name_a) if rico_es_b else (name_a, name_b)
+            l_rico, l_rest = (lb, la) if rico_es_b else (la, lb)
+            cambios = (_spec_diff(spec_a, spec_b) if rico_es_b
+                       else _spec_diff(spec_b, spec_a))
+            crit = {k: float(sp_stats.chi2.ppf(q, df))
+                    for k, q in (("10%", 0.90), ("5%", 0.95), ("1%", 0.99))}
+            fila = _fila_contraste(
+                "LR anidado",
+                f"H0: `{n_rest}` basta — lo que `{n_rico}` lleva de más es "
+                f"cero ({', '.join(cambios) if cambios else 'sin cambio de estructura'})",
+                float(lr),
+                ("se rechaza H0: lo añadido es significativo" if pval < 0.05
+                 else "no se rechaza H0: lo añadido no es significativo"),
+                nombre="LR", crit=crit, gl=int(df), p=float(pval),
+                restringido=n_rest, loglik_restringido=float(l_rest),
+                loglik=float(l_rico))
+            nota_guion = _resultados_al_guion(
+                inp_path_b if rico_es_b else inp_path_a,
+                mb if rico_es_b else ma, guion_path, "contrastes", [fila],
+                "LR")
+
         # ── Stats comparison table ─────────────────────────────────────────
         def _fmt(v, fmt=".2f"):
             return f"{v:{fmt}}" if v is not None else "—"
@@ -10524,6 +10613,8 @@ def compare_versions(inp_path_a: str, inp_path_b: str,
             f"",
             "### Estadísticos",
         ] + tbl + [""] + lr_lines
+        if nota_guion:
+            lines += ["", nota_guion]
 
         items = [TextContent(type="text", text="\n".join(lines))]
         if b64:
@@ -10642,9 +10733,14 @@ _EXTRAMUESTRAL: dict = {}
 
 def _clave_forma(inp_path: str, date: str) -> tuple:
     """The model (its path without extension: the .inp and its .pre are one)
-    and the date."""
+    and the date, NORMALISED — BUG-0267 (D). Compared as raw text, the "1803"
+    of Call 2 and the "1/1803" that Call 2 itself writes for Call 3 were two
+    keys, and the warning accused the analyst of skipping the node just walked.
+    """
+    from art.configuracion import normaliza_fecha
     p = os.path.splitext(os.path.abspath(os.path.expanduser(inp_path or "")))[0]
-    return (p, (date or "").strip())
+    raw = (date or "").strip()
+    return (p, normaliza_fecha(raw) or raw)
 
 
 @mcp.tool()
@@ -10662,6 +10758,7 @@ def guided_intervention(inp_path: str,
                         umbral_vecino: float = 0.0,
                         dominio: str = "",
                         evento_desde: str = "",
+                        evento_hasta: str = "",
                         evento_naturaleza: _Naturaleza = "",
                         evento_fuente: str = "",
                         aportada_por: str = "",
@@ -10764,6 +10861,10 @@ def guided_intervention(inp_path: str,
                     sabe. `evento_naturaleza` son TRES lecturas y no dos —
                     `permanente`, `transitorio`, `recuperacion_parcial`— y la
                     descripción del suceso va en `evento_fuente`, no ahí.
+                    `evento_hasta` es el ÚLTIMO período alterado en el nivel:
+                    fija la duración, que la fecha sola no fija (BUG-0271).
+                    Un exceso en 1743-44 que revierte en 1745 se declara
+                    desde="1743", hasta="1744", transitorio → 1743×3.
     guion_*       : registro del nodo, como en el resto de la suite
     """
     try:
@@ -10864,6 +10965,12 @@ def guided_intervention(inp_path: str,
             from mcp.types import TextContent
             # BUG-0267: a form art did not propose for this model and date
             sin_escalera = _clave_forma(inp_path, date) not in _FORMA_DE_ART
+            # BUG-0267 (D): a step whose gain test proposes the reduction to an
+            # impulse on the model BEFORE it, at the same date: that impulse is
+            # art's proposal (the gain test), not the analyst's reading.
+            if form == "step" and any(
+                    "### Reducibles" in getattr(c, "text", "") for c in ver):
+                _FORMA_DE_ART.add(_clave_forma(inp_path, date))
             aviso = (
                 f"⚠ **Forma sin pasar por la escalera** — `{form}` en {date} no "
                 "viene de la Llamada 2 ni de `suggest_intervention_form` para este "
@@ -10945,6 +11052,7 @@ def guided_intervention(inp_path: str,
                                            evalua_configuraciones)
             try:
                 info = InfoExtramuestral(desde=evento_desde.strip(),
+                                     hasta=evento_hasta.strip(),
                                          naturaleza=evento_naturaleza.strip(),
                                          fuente=evento_fuente.strip(),
                                          aportada_por=aportada_por.strip())
@@ -10953,7 +11061,8 @@ def guided_intervention(inp_path: str,
             if info.fuente:
                 _EXTRAMUESTRAL[_clave_forma(inp_path, date)] = {
                     "fuente": info.fuente, "naturaleza": info.naturaleza,
-                    "desde": info.desde, "aportada_por": info.aportada_por}
+                    "desde": info.desde, "hasta": info.hasta,
+                    "aportada_por": info.aportada_por}
             cands = arranques_candidatos(z, [o - 1 for o, _ in ep.extremos],
                                          d=d_reg, umbral_activo=umbral_activo)
             conj = evalua_configuraciones(
@@ -11018,6 +11127,14 @@ def guided_intervention(inp_path: str,
                       "ganancia en vez de un número"
                       + (f" (**{rg[0]:+.4f}** a **{rg[1]:+.4f}**)" if rg else "")
                       + ".", ""]
+            # BUG-0271: lo extramuestral, si fija una configuración, gobierna
+            # la forma y la llamada siguiente; si no, la de mejor AIC.
+            mejor = conj.referencia or mejor
+            # BUG-0267 (D): las formas que esta llamada pone delante —cada
+            # configuración construida, en SU fecha de arranque, que no tiene
+            # por qué ser la que se pidió— quedan registradas como de ART.
+            for _c in conj.vivos:
+                _FORMA_DE_ART.add(_clave_forma(inp_path, _c.fecha))
             if mejor is not None and mejor.estimado:
                 L += [f"- **Forma** — la gobierna la configuración, que extiende "
                       f"el arranque por el MECANISMO: `{mejor.etiqueta}`, es "
@@ -13762,6 +13879,7 @@ def _cli_flags():
 
 
 _aplica_carril_por_carpeta()
+_rechaza_argumentos_desconocidos()
 
 
 def main():

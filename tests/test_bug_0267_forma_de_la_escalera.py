@@ -22,3 +22,13 @@ def test_the_key_joins_the_inp_and_its_pre(tmp_path):
     a = m._clave_forma(str(tmp_path / "m01.inp"), " 1803 ")
     b = m._clave_forma(str(tmp_path / "m01.pre"), "1803")
     assert a == b
+
+
+def test_d_the_key_normalises_the_date(tmp_path):
+    """(D): "1803", "1/1803" and "01/1803" are one period, and one key."""
+    import art.mcp_server as m
+    f = str(tmp_path / "m01.inp")
+    keys = {m._clave_forma(f, x) for x in ("1803", "1/1803", "01/1803")}
+    assert len(keys) == 1
+    assert m._clave_forma(f, "Q3/2008") == m._clave_forma(f, "3/2008")
+    assert m._clave_forma(f, "1804") != m._clave_forma(f, "1803")

@@ -15,7 +15,42 @@ three (art, mtram, sima). The preflight installs it, asks it for its version,
 starts its server and runs a comparison of two evaluations; its battery runs
 with the other seven against what pip installed.
 
-## art-tseries — unreleased
+## art-tseries 0.2.7 — 2026-12-18
+
+**Extra-sample information declares the duration of an event (BUG-0271).**
+`guided_intervention` and `incident_configurations` take `evento_hasta`, the
+last period altered in the level. With it Call 2 fixes the configuration of
+that length at the declared date: L periods from `desde` to `hasta` are L + 1
+steps for a transitory event (the return included) and L for a permanent one.
+Without it, among the transitory configurations at the date the one in the
+AIC band, then the one without an anomalous neighbour, come before the
+shortest; the permanent rule of BUG-0268 does not change. Call 2's verdict and
+its next call use the configuration extra-sample information fixes, not the
+best AIC. On ACT 1743 (an excess in 1743-44) the declared duration fixes
+`1/1743×3`, the data's best, instead of `1/1743×2`.
+
+**The warning «Forma sin pasar por la escalera» no longer fires on the forms
+art itself proposed (BUG-0267, part D).** The key of the forms art proposed
+normalises the date ("1803", "1/1803" and "01/1803" are one period), Call 2
+registers the start of every configuration it builds, not only the date it
+received, and a step whose gain test proposes the reduction registers the
+impulse on the model before it.
+
+**A tool called with an argument it does not have is refused (BUG-0273).** A
+misspelt or invented parameter (`umbral_activos`, a duration given in a
+parameter that did not exist) was dropped before the tool ran and the answer
+came back as if it had been used. Now the call is an error that names the
+argument and lists the ones the tool takes; nothing runs. It covers the 52
+tools. A call with the right arguments answers as before.
+
+**The LR of two nested models stays in the guion as a test (BUG-0275).**
+`compare_versions` computed the LR of a model against the one that restricts
+it (the test of an intervention, of one more parameter) and only printed it;
+it ended in free text, copied by hand from two rounded likelihoods, or
+nowhere. It now writes a row in `contrastes` of the entry of the richer
+model: hypothesis, statistic, degrees of freedom, critical values, verdict
+and the model it is a restriction of. Its last line says whether it is on
+record. Without `guion_path` the guion of the model's folder is used.
 
 **A new annual series starts its axis at the decade.** The second field of
 the header of an annual `.inp` is not a period: fue (C) reads it as the number
@@ -180,8 +215,6 @@ longer show the defect (0054, 0060: exit 2), an invariant tested the wrong way
 (0067, 0090 under fdhess), files read relative to the current folder (0006,
 0007, 0082, 0087), and two bugs without `repro.py` (0206, 0241). All match
 now: 112 fixed bugs exit 0, the open ones 1.
-
-## art-tseries — unreleased
 
 **No personal paths in what ships.** The 0.2.6 wheel carries the bug register
 (`art/material/bugs`, which the MCP serves), and eight of its reports named

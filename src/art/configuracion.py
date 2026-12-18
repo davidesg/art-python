@@ -188,8 +188,28 @@ class InfoExtramuestral:
     naturaleza: str = ""         # ver NATURALEZAS
     fuente: str = ""             # qué se está citando
     aportada_por: str = ""       # "analista" | "LLM" | ""
+    #: BUG-0271. El ÚLTIMO período alterado en el nivel. Fija la LONGITUD de
+    #: la configuración, que la fecha sola no fija: un exceso de dos años
+    #: (1743-44, vuelta en 1745) son tres escalones, y sin esto la regla
+    #: tomaba el más corto, dos, aunque el analista supiera que duró dos años.
+    hasta: str = ""
 
     def __post_init__(self):
+        if self.hasta.strip():
+            if not self.desde.strip():
+                raise ValueError(
+                    "`evento_hasta` sin `evento_desde` no vale: la duración se "
+                    "cuenta desde el arranque del suceso.")
+            a, b = normaliza_fecha(self.desde), normaliza_fecha(self.hasta)
+            if a is None or b is None:
+                raise ValueError(
+                    f"no reconozco la fecha de `evento_hasta`={self.hasta!r} "
+                    "(o la de `evento_desde`). Formas válidas: 1744, 3/2008, "
+                    "Q3/2008, 2008-03.")
+            if (b[1], b[0]) < (a[1], a[0]):
+                raise ValueError(
+                    f"`evento_hasta`={self.hasta!r} es anterior a "
+                    f"`evento_desde`={self.desde!r}.")
         if self.naturaleza and not self.fuente.strip():
             raise ValueError(
                 "declarar `naturaleza` sin `fuente` no vale: afirmar que un "
@@ -318,6 +338,40 @@ class ConjuntoCandidatos:
     info: InfoExtramuestral = field(default_factory=InfoExtramuestral)
     umbral_activo: float = UMBRAL_ACTIVO
     banda_aic: float = BANDA_AIC
+    #: Períodos por año: hace falta para contar la duración declarada
+    #: (`info.hasta`) en escalones — BUG-0271.
+    freq: int = 1
+
+    @property
+    def n_escalones_declarado(self) -> int | None:
+        """Los escalones que la duración declarada pide — BUG-0271.
+
+        L = períodos alterados en el nivel, de `desde` a `hasta` inclusive.
+        Un suceso transitorio (o de recuperación parcial) necesita además el
+        período de la vuelta: L + 1 escalones. Uno permanente que se asienta
+        en L períodos: L escalones.
+        """
+        if not (self.info.hasta and self.info.desde):
+            return None
+        a, b = normaliza_fecha(self.info.desde), normaliza_fecha(self.info.hasta)
+        if a is None or b is None:
+            return None
+        f = max(1, int(self.freq or 1))
+        L = (b[1] - a[1]) * f + (b[0] - a[0]) + 1
+        if L < 1:
+            return None
+        return L if self.info.naturaleza == "permanente" else L + 1
+
+    @property
+    def duracion_declarada_sin_construir(self) -> bool:
+        """Se declaró la duración y en la fecha no se construyó ninguna
+        configuración de esa longitud: la marcha del mecanismo no llegó."""
+        n = self.n_escalones_declarado
+        if n is None:
+            return False
+        obj = normaliza_fecha(self.info.desde)
+        return not any(normaliza_fecha(c.fecha) == obj and c.n_escalones == n
+                       for c in self.vivos)
 
     @property
     def vivos(self) -> list[Candidato]:
@@ -502,6 +556,14 @@ class ConjuntoCandidatos:
         # dentro de la fecha: la más corta cuya lectura de ganancia coincide
         # con lo declarado. Si ninguna coincide, queda la primera, y la
         # discrepancia la dice `concuerda_con_lo_extramuestral`.
+        # BUG-0271. Y la DURACIÓN, si se declaró, fija la longitud: es lo que
+        # el analista sabe y el dato no siempre separa. Manda sobre la
+        # naturaleza, igual que la fecha manda sobre el AIC.
+        n_decl = self.n_escalones_declarado
+        if n_decl is not None:
+            de_esa_longitud = [c for c in en_fecha if c.n_escalones == n_decl]
+            if de_esa_longitud:
+                return de_esa_longitud[0]
         nat = self.info.naturaleza
         if nat == "transitorio":
             acordes = [c for c in en_fecha
@@ -510,6 +572,19 @@ class ConjuntoCandidatos:
             acordes = [c for c in en_fecha if c.transitorio is False]
         else:
             acordes = []
+        # BUG-0271. Entre las acordes, la más corta ya no a ciegas: primero la
+        # que el dato deja en banda, luego la que no deja un vecino anómalo, y
+        # sólo después la más corta. Sobre ACT 1743 la más corta (×2) estaba
+        # fuera de banda (Δ 3,5) y dejaba vecino; la de dos años (×3) era la
+        # mejor del dato y sin vecino.
+        # Sólo para lo transitorio, que es donde la longitud es la duración
+        # del suceso: en lo permanente la regla de BUG-0268 (la más corta que
+        # se queda) no cambia.
+        if nat == "transitorio" and len(acordes) > 1:
+            emp = {id(c) for c in self.empatados}
+            acordes = sorted(acordes, key=lambda c: (id(c) not in emp,
+                                                     bool(c.deja_vecino),
+                                                     c.n_escalones))
         return (acordes or en_fecha)[0]
 
     @property
@@ -690,7 +765,8 @@ def evalua_configuraciones(model_base, candidatos: Sequence[tuple[int, int]],
 
     return ConjuntoCandidatos(candidatos=out, dominio=dominio,
                               info=info or InfoExtramuestral(),
-                              umbral_activo=umbral_activo)
+                              umbral_activo=umbral_activo,
+                              freq=int(freq or 1))
 
 
 def describe_configuraciones(conj: "ConjuntoCandidatos",
@@ -812,15 +888,23 @@ def describe_configuraciones(conj: "ConjuntoCandidatos",
         quien = conj.info.aportada_por or "sin atribuir"
         L.append(f"Aportada por **{quien}**"
                  + (f" · desde **{conj.info.desde}**" if conj.info.desde else "")
+                 + (f" · hasta **{conj.info.hasta}**" if conj.info.hasta else "")
                  + (f" · **{conj.info.naturaleza}**" if conj.info.naturaleza else "")
                  + (f"\n\n> {conj.info.fuente}" if conj.info.fuente else ""))
         fij = conj.fijado_por_lo_extramuestral
         if fij is not None:
-            _nat = (f" (en esa fecha, la más corta que es "
-                    f"**{conj.info.naturaleza}**, como se declaró)"
-                    if conj.info.naturaleza in ("transitorio", "permanente")
-                    and fij.transitorio == (conj.info.naturaleza == "transitorio")
-                    else "")
+            _n_decl = conj.n_escalones_declarado
+            if _n_decl is not None and fij.n_escalones == _n_decl:
+                # BUG-0271: la longitud la fija la duración declarada.
+                _nat = (f" (la duración declarada, de {conj.info.desde} a "
+                        f"{conj.info.hasta}, pide {_n_decl} escalón(es))")
+            else:
+                _nat = (f" (en esa fecha, la que es **{conj.info.naturaleza}**, "
+                        f"como se declaró, y de ellas la que el dato deja en "
+                        f"banda y sin vecino anómalo antes que la más corta)"
+                        if conj.info.naturaleza in ("transitorio", "permanente")
+                        and fij.transitorio == (conj.info.naturaleza == "transitorio")
+                        else "")
             L.append(f"\nLa fecha declarada fija la configuración en "
                      f"**{fij.etiqueta}**{_nat}."
                      + (f" Está fuera de la banda de AIC del dato "
@@ -829,6 +913,13 @@ def describe_configuraciones(conj: "ConjuntoCandidatos",
                         f"suceso, no el ajuste."
                         if conj.lo_fijado_esta_fuera_de_banda
                         and conj.mejor is not None else ""))
+            if conj.duracion_declarada_sin_construir:
+                L.append(f"\n⚠ La duración declarada pide "
+                         f"**{conj.n_escalones_declarado} escalones** desde "
+                         f"{conj.info.desde}, y la marcha del mecanismo no "
+                         f"construyó esa configuración. Baja `umbral_activo` "
+                         f"para que la alcance, o constrúyela en la Llamada 3 "
+                         f"con `n_omega={conj.n_escalones_declarado}`.")
         elif conj.info.desde:
             # BUG-0171: decir CUÁLES hay. «No coincide» a secas sugiere que el
             # analista se equivocó, y la mitad de las veces la fecha que escribió
