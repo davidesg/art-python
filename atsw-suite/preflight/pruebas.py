@@ -38,6 +38,9 @@ def check(nombre, ok, detalle=""):
 fn = lambda t: getattr(t, "fn", t)
 txt = lambda o: "\n".join(c if isinstance(c, str) else getattr(c, "text", "")
                           for c in (o if isinstance(o, list) else [o]))
+# las herramientas de sima, en texto: desde sima 0.2.5 estimate devuelve una
+# lista (el informe y sus figuras)
+fm = lambda t: (lambda *a, **k: txt(fn(t)(*a, **k)))
 
 print("1. Procedencia y versiones")
 from importlib.metadata import version, requires
@@ -135,40 +138,40 @@ check("mtram estimate", "log" in est.lower() and "Error" not in est[:200], "")
 from sima import mcp_server as M
 Z = ("phi_KansasCity[B^1], AR1[Buffalo<-KansasCity], "
      "AR1[Minneapolis<-KansasCity], AR1[KansasCity<-Buffalo]")
-fn(M.load_pre)("u", json.dumps([os.path.join(DATA, f) for f in
+fm(M.load_pre)("u", json.dumps([os.path.join(DATA, f) for f in
                                 ("Buffalo_rw.pre", "Minneapolis_ar1.pre", "KansasCity_ar1.pre")]))
-check("sima ruta U: puerta", "GATE: PASSED" in fn(M.run_gate)("u"))
-e = fn(M.estimate)("u", indices="1, 1, 1", zeros=Z + ", " + ", ".join(
+check("sima ruta U: puerta", "GATE: PASSED" in fm(M.run_gate)("u"))
+e = fm(M.estimate)("u", indices="1, 1, 1", zeros=Z + ", " + ", ".join(
     [f"theta_{a}[B^1]" for a in ("Buffalo", "Minneapolis", "KansasCity")]
     + [f"MA1[{a}<-{b}]" for a in ("Buffalo", "Minneapolis", "KansasCity")
        for b in ("Buffalo", "Minneapolis", "KansasCity") if a != b]))
 check("sima ruta U, forma echelon: VAR(1) de L&P", "exact log-likelihood -669.1299" in e,
       next((l for l in e.splitlines() if "exact log-likelihood" in l), "")[:60])
-t = fn(M.load_example)("lutkepohl_poskitt", session="v", dest=os.path.join(tmp, "lp"))
+t = fm(M.load_example)("lutkepohl_poskitt", session="v", dest=os.path.join(tmp, "lp"))
 check("sima load_example", 'characterize("v")' in t)
-fn(M.characterize)("v")
-fn(M.write_specs)("v")
-check("sima ruta V: puerta", "GATE: PASSED" in fn(M.run_gate)("v"))
-e = fn(M.estimate)("v", 1, 0, zeros=Z)
+fm(M.characterize)("v")
+fm(M.write_specs)("v")
+check("sima ruta V: puerta", "GATE: PASSED" in fm(M.run_gate)("v"))
+e = fm(M.estimate)("v", 1, 0, zeros=Z)
 check("sima ruta V: VAR(1) de L&P", "exact log-likelihood -669.1299" in e,
       next((l for l in e.splitlines() if "exact log-likelihood" in l), "")[:60])
-ev = fn(M.evaluate)("v", 1, 0, estwin=72, horizon=6, zeros=Z)
-check("sima evaluate (N5) nombra la vara", "the yardstick is" in ev)
+ev = fm(M.evaluate)("v", 1, 0, estwin=72, horizon=6, zeros=Z)
+check("sima evaluate (N5) nombra la vara", "the univariate models are the yardstick" in ev)
 
 # el VEC (drvec): N1c, el rango (el ejemplo trae en caché el bootstrap de
 # B = 499, el job de 30 s que no cabe aquí) y el VEC de r = 1
 e1 = os.path.join(tmp, "e1")
-t = fn(M.load_example)("lutkepohl_e1", session="c", dest=e1)
+t = fm(M.load_example)("lutkepohl_e1", session="c", dest=e1)
 check("sima load_example (VEC)", "prepare_vec" in t)
-check("sima VEC: puerta", "GATE: PASSED" in fn(M.run_gate)("c"))
-fn(M.canonical_analysis)("c")
-fn(M.prepare_vec)("c", purpose="long run", p=2, case="2")
-rk = fn(M.rank_test)("c", B=499)
+check("sima VEC: puerta", "GATE: PASSED" in fm(M.run_gate)("c"))
+fm(M.canonical_analysis)("c")
+fm(M.prepare_vec)("c", purpose="long run", p=2, case="2")
+rk = fm(M.rank_test)("c", B=499)
 from sima.provenance import platform_tier
 if platform_tier() == "exact" and not SIN_C_DRVEC:
     check("sima VEC: el rango del E1 (caché)", "Proposed r-hat, read from the bootstrap's critical values: 1" in rk,
           next((l.strip() for l in rk.splitlines() if l.strip().startswith("r=0")), "")[:70])
-    ve = fn(M.estimate_vec)("c", r=1)
+    ve = fm(M.estimate_vec)("c", r=1)
 else:
     # la clave de la caché lleva el nivel de plataforma y el motor del bootstrap:
     # fuera de linux-x86_64 con glibc (en Alpine no hay C de drvec)
@@ -179,8 +182,8 @@ else:
     check("sima VEC: el rango del E1 (job; la caché es de linux-x86_64)", jid is not None,
           jid.group(1) if jid else rk.splitlines()[0][:70])
     if jid:
-        fn(M.job_cancel)(jid.group(1))
-    ve = fn(M.estimate_vec)("c", r=1, theory="preflight: la caché del rango es de linux-x86_64")
+        fm(M.job_cancel)(jid.group(1))
+    ve = fm(M.estimate_vec)("c", r=1, theory="preflight: la caché del rango es de linux-x86_64")
 check("sima VEC de r = 1 del E1", "logL 750.5247" in ve,
       next((l for l in ve.splitlines() if "logL" in l), "")[:70])
 if not SIN_C_DRVEC:
