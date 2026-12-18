@@ -4,7 +4,7 @@ This monorepo ships **art-tseries** (Box-Jenkins-Treadway toolkit + MCP server, 
 the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 `bugs/` for the full reports. Release tags: `art-v*` (art-tseries), `atsw-v*` (atsw).
 
-## atsw 2.2.0 — unreleased
+## atsw 2.2.0 — 2026-12-19
 
 **janus joins the suite.** `pip install atsw` now brings `janus-tseries`, the
 assistant of forecasting and tracking: it computes no forecast, it reads the
