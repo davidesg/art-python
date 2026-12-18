@@ -4,7 +4,7 @@ This monorepo ships **art-tseries** (Box-Jenkins-Treadway toolkit + MCP server, 
 the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 `bugs/` for the full reports. Release tags: `art-v*` (art-tseries), `atsw-v*` (atsw).
 
-## art-tseries 0.2.7 — unreleased
+## art-tseries 0.2.7 — 2026-12-18
 
 **Extra-sample information declares the duration of an event (BUG-0271).**
 `guided_intervention` and `incident_configurations` take `evento_hasta`, the
