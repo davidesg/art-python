@@ -89,14 +89,23 @@ dependencies = [
     # art, drtran y sima usan; y el factor se escribe sin perderlo (BUG-0003
     # del C). La página de la previsión ya no multiplica por 100 en niveles
     # (BUG-0028).
-    "fue>=0.1.22",            # univariate estimation engine + FUF forecasting
+    # >=0.1.23 desde atsw 2.2.0: la que exigen drvarma 0.4.0 y sima-tseries
+    # 0.2.5. El molde univariante sin la inversión del MA
+    # (`cast_us_py(flip=False)`, BUG-0030) que la escalera de drvarma necesita;
+    # la verosimilitud exacta también en Python puro, como fue C (BUG-0032,
+    # BUG-0033); y una rueda abi3 por plataforma para todo CPython >= 3.10
+    # (BUG-0029).
+    "fue>=0.1.23",            # univariate estimation engine + FUF forecasting
     # >=2.0.1 desde atsw 1.5.0: la 2.0.0 rompe con toda serie anual
     # (pyfug/BUG-0002).
     # >=2.0.2 desde atsw 2.0.0: `percent=` y `density=` (pyfug/BUG-0008), que
     # art 0.2.3 usa en sus figuras.
     # >=2.0.3 desde atsw 2.1.1: importar pyfug.graphics ya no cambia el
     # backend de matplotlib de todo el proceso (pyfug/BUG-0009).
-    "pyfug>=2.0.3",           # Jenkins-Treadway graphics
+    # >=2.1.1 desde atsw 2.2.0: la página de un modelo estimado
+    # (`pyfug.graphics.eqpage`), y el eje de una serie anual rotulado como en
+    # fug C (BUG-0010).
+    "pyfug>=2.1.1",           # Jenkins-Treadway graphics
     # >=0.1.12 es de una CLASE DISTINTA a las demás cotas de este fichero, y
     # conviene decirlo en vez de disfrazarlo. Todas las anteriores son «la
     # primera versión que instala y arranca»: por debajo, el paquete no se
@@ -145,7 +154,12 @@ dependencies = [
     # >=0.2.6 desde atsw 2.1.3: compare_versions compara modelos de λ o
     # factor distintos en unidades de la serie en vez de suprimir el Δ
     # (BUG-0260) —la elección entre logaritmos y niveles—.
-    "art-tseries>=0.2.6",     # model building + MCP server (art-mcp)
+    # >=0.2.7 desde atsw 2.2.0: una herramienta llamada con un argumento que
+    # no tiene lo rechaza en vez de ignorarlo en silencio (BUG-0273) —la clase
+    # de la cota de 0.2.3—; el LR de dos modelos anidados queda en el guion
+    # (BUG-0275); la duración declarada de un suceso (BUG-0271); y la forma de
+    # una intervención con una sola fuente, la escalera (BUG-0267).
+    "art-tseries>=0.2.7",     # model building + MCP server (art-mcp)
     # >=0.2.0 is NOT housekeeping. Up to 0.1.1 drtran related each series
     # differenced by ITS OWN operator, so whenever the output and the input
     # carried different differencing the fitted transfer was nu(B)*Delta(B) and
@@ -165,7 +179,10 @@ dependencies = [
     # BUG-68), el R² con la Box-Cox de fue (BUG-69), y la ganancia y los
     # errores de la previsión en las unidades de cada serie (BUG-70); avisa de
     # factores distintos en una red.
-    "drtran[mcp]>=0.2.7",     # transfer functions and networks + MCP server (mtram)
+    # >=0.2.8 desde atsw 2.2.0: la tabla de previsión de fuf en el `.out`,
+    # como el C; la ventana fija prevé desde el origen que se le dice
+    # (BUG-90); y los defectos del registro de la práctica 7 (BUG-71 a BUG-88).
+    "drtran[mcp]>=0.2.8",     # transfer functions and networks + MCP server (mtram)
     # >=0.1.7 desde atsw 1.6.1: en la 0.1.6 el optimizador —el de drvarma y el
     # de drtran, que usa el mismo `_qnewt`— se colgaba para siempre con un
     # objetivo NaN o infinito (drvarma BUG-0006). Con la cota vieja, quien ya
@@ -188,7 +205,13 @@ dependencies = [
     # >=0.3.4 desde atsw 2.1.3: la página HTML de previsión decía cien veces el
     # cambio en niveles, rotulado «(%)» (BUG-0026); y es la versión con la que
     # están hechas las cachés de los ejemplos de sima 0.2.4.
-    "drvarma>=0.3.4",         # multivariate VARMA engine
+    # >=0.4.0 desde atsw 2.2.0: rehomologado con el C. La escalera con el
+    # molde de fue sin inversión del MA; `-estwin` estima en la ventana, como
+    # el C (BUG-0034) —contestaba mal—; un cero propio en la ruta V ya no
+    # tumba la escalera (BUG-0036); el motor compilado es el C de registro
+    # (BUG-0002); una rueda abi3 por plataforma (BUG-0031); y es la versión de
+    # las cachés de los ejemplos de sima 0.2.5.
+    "drvarma>=0.4.0",         # multivariate VARMA engine
     # Nuevo en atsw 2.1.0: el motor del VEC, el porte de drvec. sima-tseries ya
     # lo arrastra, pero va explícito como fue y drvarma: es un motor con su
     # propia rueda binaria (el C de drvec, para los bootstraps), y la lista de
@@ -200,7 +223,10 @@ dependencies = [
     # >=0.1.2 desde atsw 2.1.2: avisa, como su C, cuando los .pre no
     # comparten factor de reescala (β y sus contrastes salen en unidades del
     # motor).
-    "drvec>=0.1.2",           # cointegrated VEC engine
+    # >=0.1.3 desde atsw 2.2.0: la tabla de previsión de fuf en el `.out` y
+    # su origen (`-O g`), como el C de drvec 0.14; y es la versión de las
+    # cachés de los ejemplos de sima 0.2.5.
+    "drvec>=0.1.3",           # cointegrated VEC engine
     # El asistente sima, su propio paquete. [raw] trae art para la entrada
     # desde la tabla cruda (load_data, characterize, rutas U y V).
     # >=0.2.0 desde atsw 2.1.0: los sistemas cointegrados (el nodo N1c, el
@@ -218,7 +244,11 @@ dependencies = [
     # >=0.2.4 desde atsw 2.1.3: α y su restricción en unidades de cada serie
     # con factores distintos (BUG-0014: una α = Aψ cierta se rechazaba con
     # p = 0.0072), y las cachés de los ejemplos para drvarma 0.3.4.
-    "sima-tseries[raw]>=0.2.4",  # simultaneous VARMA and VEC + MCP server (sima)
+    # >=0.2.5 desde atsw 2.2.0: la vara de medir de un VEC con parte MA era
+    # demasiado benévola (drvec BUG-68) —contestaba mal—; la iteración en una
+    # sola respuesta (estimar y diagnosticar); y las cachés de los ejemplos,
+    # rehechas con los motores de 2.2.0.
+    "sima-tseries[raw]>=0.2.5",  # simultaneous VARMA and VEC + MCP server (sima)
     # Nuevo en atsw 2.2.0: janus, el asistente de previsión y seguimiento. No
     # estima ni prevé: lee los ficheros que escriben los motores (el FORECAST
     # REPORT de fuf, drtran, drvarma y drvec y sus evaluaciones de origen

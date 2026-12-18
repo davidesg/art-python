@@ -15,6 +15,12 @@ three (art, mtram, sima). The preflight installs it, asks it for its version,
 starts its server and runs a comparison of two evaluations; its battery runs
 with the other seven against what pip installed.
 
+**The floors, the releases of this version.** fue >= 0.1.23, pyfug >= 2.1.1,
+art-tseries >= 0.2.7, drtran >= 0.2.8, drvarma >= 0.4.0, drvec >= 0.1.3,
+sima-tseries >= 0.2.5, janus-tseries >= 0.2.0; each with its reason in
+`atsw-suite/pyproject.toml`. With the old ones, `pip install -U atsw` would not
+bring them to who already has atsw.
+
 ## art-tseries 0.2.7 — 2026-12-18
 
 **Extra-sample information declares the duration of an event (BUG-0271).**
