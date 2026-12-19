@@ -291,6 +291,9 @@ jobs:
           $PY -m pip check
       - name: Uso
         shell: bash
+        env:   # DIAGNÓSTICO temporal del cuelgue en Windows
+          USO_VOLCADO: ${{ runner.os == 'Windows' && '150' || '' }}
+          USO_LIMITE: ${{ runner.os == 'Windows' && '400' || '900' }}
         run: |
           if [ "$RUNNER_OS" = Windows ]; then PY=venv/Scripts/python; else PY=venv/bin/python; fi
           $PY atsw-suite/preflight/uso.py atsw-suite/preflight/data

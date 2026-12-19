@@ -29,6 +29,7 @@ import sys
 import sysconfig
 import tempfile
 import time
+from datetime import timedelta
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -38,6 +39,7 @@ SCRIPTS = sysconfig.get_paths()["scripts"]
 EXE = ".exe" if os.name == "nt" else ""
 
 fallos = []
+LIMITE = int(os.environ.get("USO_LIMITE", 900))               # s por llamada: una herramienta colgada es un fallo
 
 
 def check(nombre, ok, detalle=""):
@@ -103,7 +105,16 @@ async def sesion(srv, nombre, pasos, etiqueta):
     `debe` es un texto (o una tupla de textos) que la respuesta tiene que traer,
     `figuras` cuántas imágenes como mínimo. Devuelve los textos por herramienta."""
     c = srv[nombre]
-    p = StdioServerParameters(command=c["command"], args=c.get("args", []), env=ENV,
+    cmd, cargs = c["command"], c.get("args", [])
+    volcado = os.environ.get("USO_VOLCADO")
+    if volcado:            # diagnóstico: la pila del servidor cada USO_VOLCADO s
+        ep = os.path.splitext(os.path.basename(cmd))[0]
+        cargs = ["-c", "import faulthandler, sys; from importlib.metadata import entry_points; "
+                 f"faulthandler.dump_traceback_later({int(volcado)}, repeat=True); "
+                 f"sys.exit(entry_points(group='console_scripts', name={ep!r})"
+                 "[0].load()())"] + cargs
+        cmd = os.path.join(SCRIPTS, "python" + EXE)
+    p = StdioServerParameters(command=cmd, args=cargs, env=ENV,
                               cwd=os.path.dirname(c["command"]))
     textos = {}
     async with stdio_client(p) as (r, w):
@@ -122,7 +133,8 @@ async def sesion(srv, nombre, pasos, etiqueta):
                         continue
                 t0 = time.time()
                 try:
-                    res = await s.call_tool(tool, args)
+                    res = await s.call_tool(tool, args,
+                                            read_timeout_seconds=timedelta(seconds=LIMITE))
                     txt, nimg = _texto(res), sum(c.type == "image" for c in res.content)
                     debes = (debe,) if isinstance(debe, str) else (debe or ())
                     falta = [d for d in debes if d not in txt]
@@ -136,6 +148,9 @@ async def sesion(srv, nombre, pasos, etiqueta):
                         det += " | " + " ".join(cabeza.split())[:160]
                 except Exception as e:                       # noqa: BLE001
                     txt, ok, det = "", False, f"{type(e).__name__}: {e}"[:200]
+                    if time.time() - t0 >= LIMITE:           # colgado: la sesión acaba aquí
+                        check(f"{etiqueta} {nombre}.{tool}", False, f"más de {LIMITE} s")
+                        break
                 check(f"{etiqueta} {nombre}.{tool}", ok, det)
                 textos[tool] = txt
     return textos
