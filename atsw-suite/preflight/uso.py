@@ -100,7 +100,7 @@ def _texto(res):
     return "\n".join(c.text for c in res.content if c.type == "text")
 
 
-async def sesion(srv, nombre, pasos, etiqueta):
+async def _sesion(srv, nombre, pasos, etiqueta, textos):
     """Una sesión con un servidor. Cada paso: (herramienta, args, debe, figuras):
     `debe` es un texto (o una tupla de textos) que la respuesta tiene que traer,
     `figuras` cuántas imágenes como mínimo. Devuelve los textos por herramienta."""
@@ -116,7 +116,6 @@ async def sesion(srv, nombre, pasos, etiqueta):
         cmd = os.path.join(SCRIPTS, "python" + EXE)
     p = StdioServerParameters(command=cmd, args=cargs, env=ENV,
                               cwd=os.path.dirname(c["command"]))
-    textos = {}
     async with stdio_client(p) as (r, w):
         async with ClientSession(r, w) as s:
             init = await s.initialize()
@@ -153,6 +152,17 @@ async def sesion(srv, nombre, pasos, etiqueta):
                         break
                 check(f"{etiqueta} {nombre}.{tool}", ok, det)
                 textos[tool] = txt
+
+
+async def sesion(srv, nombre, pasos, etiqueta):
+    """Una sesión que se rompe es un fallo, y la prueba sigue con las demás."""
+    textos = {}
+    try:
+        await _sesion(srv, nombre, pasos, etiqueta, textos)
+    except BaseException as e:                               # noqa: BLE001
+        if isinstance(e, KeyboardInterrupt):
+            raise
+        check(f"{etiqueta} {nombre}: la sesión", False, f"{type(e).__name__}: {e}"[:200])
     return textos
 
 

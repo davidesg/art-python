@@ -289,6 +289,12 @@ jobs:
           $PY -m pip install -q --upgrade pip
           $PY -m pip install --no-cache-dir --only-binary fue,drvarma,drvec "atsw${ATSW_V:+==$ATSW_V}"
           $PY -m pip check
+      - name: EXPERIMENTO temporal (DLL perezosa en Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+        run: venv/Scripts/python atsw-suite/preflight/experimento_dll.py
       - name: Uso
         shell: bash
         env:   # DIAGNÓSTICO temporal del cuelgue en Windows
