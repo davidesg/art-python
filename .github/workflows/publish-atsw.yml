@@ -77,14 +77,15 @@ jobs:
           assert not fallos, fallos
           print("atsw", version("atsw"), "— cotas satisfechas")
           PY
-          # 2. los tres asistentes levantan de verdad: art, mtram (drtran) y
+          # 2. los cuatro asistentes levantan de verdad: art, mtram (drtran),
           #    sima (sima-tseries desde atsw 2.0.0; drvarma ya no lleva
-          #    servidor). Importar su servidor es lo que falla si alguno usa
+          #    servidor) y janus (janus-tseries, desde atsw 2.2.0). Importar su servidor es lo que falla si alguno usa
           #    sintaxis que esta versión de Python no acepta.
           python - <<'PY'
           import asyncio, importlib, sys
           for mod, minimo in (("art.mcp_server", 30), ("drtran.mcp_server", 10),
-                              ("sima.mcp_server", 20)):
+                              ("sima.mcp_server", 20),
+                              ("janus_tseries.mcp_server", 17)):
               n = len(asyncio.run(importlib.import_module(mod).mcp.list_tools()))
               print(f"{mod}: {n} herramientas (Python {sys.version.split()[0]})")
               assert n >= minimo, (mod, n)

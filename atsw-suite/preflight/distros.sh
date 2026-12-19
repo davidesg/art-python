@@ -39,7 +39,7 @@ for img in "${IMGS[@]}"; do
   podman run --rm -v "$ROOT:/w:Z" -w /w -e PYTHONUTF8=1 -e ART_NO_VIEWER=1 -e MPLBACKEND=Agg \
     "$img" sh -c "set -e; $(prep "$img"); PY=\$(cat /tmp/py); \$PY -V; ldd --version 2>&1 | head -1 || true
       \$PY -m venv /venv; /venv/bin/pip install -q --upgrade pip
-      rm -rf /tmp/wh; /venv/bin/pip download -q --no-cache-dir --no-deps -d /tmp/wh atsw==$V pyfug art-tseries drtran sima-tseries
+      rm -rf /tmp/wh; /venv/bin/pip download -q --no-cache-dir --no-deps -d /tmp/wh atsw==$V pyfug art-tseries drtran sima-tseries janus-tseries
       /venv/bin/pip download -q --no-cache-dir --no-deps --only-binary :all: -d /tmp/wh fue drvarma drvec || true
       ls /tmp/wh
       /venv/bin/pip install -q --no-cache-dir --only-binary fue,drvarma,drvec atsw==$V

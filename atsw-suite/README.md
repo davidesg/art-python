@@ -19,6 +19,7 @@ pure-Python fallback, so the suite installs everywhere.
 | **DRTRAN** | `drtran` | Transfer functions and networks by exact ML + the `mtram` server |
 | **DRVARMA** | `drvarma` | Multivariate VARMA by exact ML: the engine of the ladder and the echelon form |
 | **DRVEC** | `drvec` | Cointegrated VARMA-VEC by exact ML: the rank by parametric bootstrap, the long run |
+| **JANUS** | `janus-tseries` | The `janus` server: forecasting and tracking. Models judged by their out-of-sample forecasts, the bulletin of a service, and the written case of a series checked against its sheets |
 | **SIMA** | `sima-tseries` | The `sima` server: Jenkins and Alavi, Tiao and Box, and the echelon form, from art's models or the raw table; the VEC when the series are cointegrated |
 
 ## The three assistants, and when to move between them

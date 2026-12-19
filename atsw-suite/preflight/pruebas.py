@@ -7,11 +7,12 @@
    (musllinux) drvec no tiene rueda binaria: va la pura, y su C no se pide.
    Desde fue 0.1.20, drvarma 0.3.2 y drvec 0.1.1 (atsw 2.1.1) el Mac Intel
    tiene sus ruedas binarias (macOS 11) como las demás plataformas.
-3. Asistentes: los tres servidores arrancan y los comandos responden.
+3. Asistentes: los cuatro servidores arrancan y los comandos responden.
 4. Funcionamiento: art estima, mtram estima una transferencia, sima reproduce
    el VAR(1) restringido de Lütkepohl y Poskitt (logL -669.129921) por las
    dos rutas, y el VEC de r = 1 del E1 de Lütkepohl (logL 750.524709), con el
-   rango del bootstrap que el ejemplo trae en caché.
+   rango del bootstrap que el ejemplo trae en caché; janus compara dos
+   evaluaciones de origen móvil y da su veredicto.
 
     python pruebas.py DATA_DIR WHEELS_DIR   # sale con 1 si algo falla
 
@@ -37,6 +38,9 @@ def check(nombre, ok, detalle=""):
 fn = lambda t: getattr(t, "fn", t)
 txt = lambda o: "\n".join(c if isinstance(c, str) else getattr(c, "text", "")
                           for c in (o if isinstance(o, list) else [o]))
+# las herramientas de sima, en texto: desde sima 0.2.5 estimate devuelve una
+# lista (el informe y sus figuras)
+fm = lambda t: (lambda *a, **k: txt(fn(t)(*a, **k)))
 
 print("1. Procedencia y versiones")
 from importlib.metadata import version, requires
@@ -49,10 +53,11 @@ for w in os.listdir(WHEELS):
     if w.endswith(".whl"):
         dist, v = w.split("-")[:2]
         esperado[dist.replace("_", "-").lower()] = v
-for dist in ("fue", "pyfug", "drvarma", "drvec", "art-tseries", "drtran", "sima-tseries", "atsw"):
+for dist in ("fue", "pyfug", "drvarma", "drvec", "art-tseries", "drtran", "sima-tseries",
+             "janus-tseries", "atsw"):
     check(f"rueda de {dist} construida", dist in esperado)
 modulo = {"fue": "fue", "pyfug": "pyfug", "drvarma": "drvarma", "drvec": "drvec", "art-tseries": "art",
-          "drtran": "drtran", "sima-tseries": "sima"}
+          "drtran": "drtran", "sima-tseries": "sima", "janus-tseries": "janus_tseries"}
 for dist, v in sorted(esperado.items()):
     check(f"{dist} {v}", version(dist) == v, f"instalado {version(dist)}")
     if dist in modulo:
@@ -88,13 +93,15 @@ for dist in ("fue", "drvarma") + (() if SIN_C_DRVEC else ("drvec",)):
     check(f"{dist}: rueda binaria", tags and not pura and "none-any" not in tags[0], ", ".join(tags))
 
 print("3. Asistentes")
-for mod, minimo in (("art.mcp_server", 30), ("drtran.mcp_server", 10), ("sima.mcp_server", 20)):
+for mod, minimo in (("art.mcp_server", 30), ("drtran.mcp_server", 10), ("sima.mcp_server", 20),
+                    ("janus_tseries.mcp_server", 17)):
     n = len(asyncio.run(importlib.import_module(mod).mcp.list_tools()))
     check(f"{mod}: {n} herramientas", n >= minimo)
 # los comandos del ENTORNO, no los que haya en el PATH (otra instalación)
 scripts = sysconfig.get_paths()["scripts"]
 for cmd, dist in ((["art-mcp", "--version"], "art-tseries"), (["mtram", "--version"], "drtran"),
-                  (["sima", "--version"], "sima-tseries"), (["atsw-mcp", "--help"], None)):
+                  (["sima", "--version"], "sima-tseries"), (["janus", "--version"], "janus-tseries"),
+                  (["atsw-mcp", "--help"], None)):
     exe = shutil.which(cmd[0], path=scripts)
     try:
         p = subprocess.run([exe, cmd[1]], capture_output=True, text=True, timeout=120)
@@ -131,40 +138,40 @@ check("mtram estimate", "log" in est.lower() and "Error" not in est[:200], "")
 from sima import mcp_server as M
 Z = ("phi_KansasCity[B^1], AR1[Buffalo<-KansasCity], "
      "AR1[Minneapolis<-KansasCity], AR1[KansasCity<-Buffalo]")
-fn(M.load_pre)("u", json.dumps([os.path.join(DATA, f) for f in
+fm(M.load_pre)("u", json.dumps([os.path.join(DATA, f) for f in
                                 ("Buffalo_rw.pre", "Minneapolis_ar1.pre", "KansasCity_ar1.pre")]))
-check("sima ruta U: puerta", "GATE: PASSED" in fn(M.run_gate)("u"))
-e = fn(M.estimate)("u", indices="1, 1, 1", zeros=Z + ", " + ", ".join(
+check("sima ruta U: puerta", "GATE: PASSED" in fm(M.run_gate)("u"))
+e = fm(M.estimate)("u", indices="1, 1, 1", zeros=Z + ", " + ", ".join(
     [f"theta_{a}[B^1]" for a in ("Buffalo", "Minneapolis", "KansasCity")]
     + [f"MA1[{a}<-{b}]" for a in ("Buffalo", "Minneapolis", "KansasCity")
        for b in ("Buffalo", "Minneapolis", "KansasCity") if a != b]))
 check("sima ruta U, forma echelon: VAR(1) de L&P", "exact log-likelihood -669.1299" in e,
       next((l for l in e.splitlines() if "exact log-likelihood" in l), "")[:60])
-t = fn(M.load_example)("lutkepohl_poskitt", session="v", dest=os.path.join(tmp, "lp"))
+t = fm(M.load_example)("lutkepohl_poskitt", session="v", dest=os.path.join(tmp, "lp"))
 check("sima load_example", 'characterize("v")' in t)
-fn(M.characterize)("v")
-fn(M.write_specs)("v")
-check("sima ruta V: puerta", "GATE: PASSED" in fn(M.run_gate)("v"))
-e = fn(M.estimate)("v", 1, 0, zeros=Z)
+fm(M.characterize)("v")
+fm(M.write_specs)("v")
+check("sima ruta V: puerta", "GATE: PASSED" in fm(M.run_gate)("v"))
+e = fm(M.estimate)("v", 1, 0, zeros=Z)
 check("sima ruta V: VAR(1) de L&P", "exact log-likelihood -669.1299" in e,
       next((l for l in e.splitlines() if "exact log-likelihood" in l), "")[:60])
-ev = fn(M.evaluate)("v", 1, 0, estwin=72, horizon=6, zeros=Z)
-check("sima evaluate (N5) nombra la vara", "the yardstick is" in ev)
+ev = fm(M.evaluate)("v", 1, 0, estwin=72, horizon=6, zeros=Z)
+check("sima evaluate (N5) nombra la vara", "the univariate models are the yardstick" in ev)
 
 # el VEC (drvec): N1c, el rango (el ejemplo trae en caché el bootstrap de
 # B = 499, el job de 30 s que no cabe aquí) y el VEC de r = 1
 e1 = os.path.join(tmp, "e1")
-t = fn(M.load_example)("lutkepohl_e1", session="c", dest=e1)
+t = fm(M.load_example)("lutkepohl_e1", session="c", dest=e1)
 check("sima load_example (VEC)", "prepare_vec" in t)
-check("sima VEC: puerta", "GATE: PASSED" in fn(M.run_gate)("c"))
-fn(M.canonical_analysis)("c")
-fn(M.prepare_vec)("c", purpose="long run", p=2, case="2")
-rk = fn(M.rank_test)("c", B=499)
+check("sima VEC: puerta", "GATE: PASSED" in fm(M.run_gate)("c"))
+fm(M.canonical_analysis)("c")
+fm(M.prepare_vec)("c", purpose="long run", p=2, case="2")
+rk = fm(M.rank_test)("c", B=499)
 from sima.provenance import platform_tier
 if platform_tier() == "exact" and not SIN_C_DRVEC:
     check("sima VEC: el rango del E1 (caché)", "Proposed r-hat, read from the bootstrap's critical values: 1" in rk,
           next((l.strip() for l in rk.splitlines() if l.strip().startswith("r=0")), "")[:70])
-    ve = fn(M.estimate_vec)("c", r=1)
+    ve = fm(M.estimate_vec)("c", r=1)
 else:
     # la clave de la caché lleva el nivel de plataforma y el motor del bootstrap:
     # fuera de linux-x86_64 con glibc (en Alpine no hay C de drvec)
@@ -175,8 +182,8 @@ else:
     check("sima VEC: el rango del E1 (job; la caché es de linux-x86_64)", jid is not None,
           jid.group(1) if jid else rk.splitlines()[0][:70])
     if jid:
-        fn(M.job_cancel)(jid.group(1))
-    ve = fn(M.estimate_vec)("c", r=1, theory="preflight: la caché del rango es de linux-x86_64")
+        fm(M.job_cancel)(jid.group(1))
+    ve = fm(M.estimate_vec)("c", r=1, theory="preflight: la caché del rango es de linux-x86_64")
 check("sima VEC de r = 1 del E1", "logL 750.5247" in ve,
       next((l for l in ve.splitlines() if "logL" in l), "")[:70])
 if not SIN_C_DRVEC:
@@ -189,6 +196,23 @@ if not SIN_C_DRVEC:
     check("drvec: bootstrap por su C", pv.engine == "c" and pv.extra.get("source") == "bundled"
           and all(len(bs.reps) == 10 for bs in rt.bootstraps),
           f"{pv.engine} {pv.extra.get('source')} {pv.extra.get('elapsed', 0):.1f} s")
+
+# janus no estima: lee evaluaciones de origen móvil. Dos de 40 orígenes a un
+# paso, la segunda con errores un 30 % menores: tiene que quedarse con ella.
+from janus_tseries import mcp_server as J
+import random
+rnd = random.Random(7)
+ev = {"a": os.path.join(tmp, "eval_a.csv"), "b": os.path.join(tmp, "eval_b.csv")}
+filas = [(100 + g, 100.0 + 0.1 * g, rnd.gauss(0, 1)) for g in range(40)]
+for k, escala in (("a", 1.0), ("b", 0.7)):
+    with open(ev[k], "w", encoding="utf-8") as f:
+        f.write("origin,horizon,actual,forecast,error\n")
+        for g, y, e in filas:
+            f.write(f"{g},1,{y:.6f},{y - escala * e:.6f},{escala * e:.6f}\n")
+cf = J.compare_forecasts(ev["a"], ev["b"], "Y", label_yardstick="univariate", label_model="transfer")
+check("janus compare_forecasts", "transfer against univariate" in cf and "40 origins" in cf
+      and "0.700" in cf, cf.splitlines()[0][:70] if cf else "")
+check("janus: el protocolo del caso, versión 2", "version 2" in J.case_protocol()[:400])
 
 print()
 print("TODO BIEN" if not fallos else f"FALLAN {len(fallos)}: " + "; ".join(fallos))
