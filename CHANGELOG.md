@@ -4,6 +4,19 @@ This monorepo ships **art-tseries** (Box-Jenkins-Treadway toolkit + MCP server, 
 the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 `bugs/` for the full reports. Release tags: `art-v*` (art-tseries), `atsw-v*` (atsw).
 
+## atsw 2.2.1 — 2026-12-19
+
+**The suite works on Windows with an MCP client.** On Windows, mtram and sima
+hung in their first call, and janus's tools that run fuf answered "not the
+program fuf": a DLL loaded, or a child started, while the server reads stdin
+from the client's pipe waits forever. Every server now loads what its tools
+load when it starts, and its children get no stdin. Found by the use test of
+the suite, new in the preflight (`atsw-suite/preflight/uso.py`, the jobs `uso`
+and `uso-musl` with `origen = pypi`; docs/ESTUDIO-prueba-de-uso.md).
+
+**The floors.** drtran >= 0.2.9 (BUG-91), sima-tseries >= 0.2.6 (BUG-0022),
+janus-tseries >= 0.2.1 (BUG-0001); the rest as in 2.2.0.
+
 ## atsw 2.2.0 — 2026-12-19
 
 **janus joins the suite.** `pip install atsw` now brings `janus-tseries`, the

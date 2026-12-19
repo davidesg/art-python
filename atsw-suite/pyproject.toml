@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name            = "atsw"
-version         = "2.2.0"
+version         = "2.2.1"
 description     = "ATSW — A Time Series Workshop: the Box-Jenkins-Treadway suite (univariate exact-ML estimation, graphics, model building, transfer functions, multivariate VARMA and cointegrated VEC) with four MCP assistants for LLM-driven analysis: three that build models and one that judges them by their forecasts"
 readme          = "README.md"
 license         = { text = "GPL-2.0-or-later" }
@@ -182,7 +182,9 @@ dependencies = [
     # >=0.2.8 desde atsw 2.2.0: la tabla de previsión de fuf en el `.out`,
     # como el C; la ventana fija prevé desde el origen que se le dice
     # (BUG-90); y los defectos del registro de la práctica 7 (BUG-71 a BUG-88).
-    "drtran[mcp]>=0.2.8",     # transfer functions and networks + MCP server (mtram)
+    # >=0.2.9 desde atsw 2.2.1: mtram se colgaba en Windows en su primera
+    # llamada, porque cargaba una DLL (scipy) mientras leía stdin (BUG-91).
+    "drtran[mcp]>=0.2.9",     # transfer functions and networks + MCP server (mtram)
     # >=0.1.7 desde atsw 1.6.1: en la 0.1.6 el optimizador —el de drvarma y el
     # de drtran, que usa el mismo `_qnewt`— se colgaba para siempre con un
     # objetivo NaN o infinito (drvarma BUG-0006). Con la cota vieja, quien ya
@@ -248,7 +250,9 @@ dependencies = [
     # demasiado benévola (drvec BUG-68) —contestaba mal—; la iteración en una
     # sola respuesta (estimar y diagnosticar); y las cachés de los ejemplos,
     # rehechas con los motores de 2.2.0.
-    "sima-tseries[raw]>=0.2.5",  # simultaneous VARMA and VEC + MCP server (sima)
+    # >=0.2.6 desde atsw 2.2.1: sima se colgaba en Windows en su primera
+    # llamada, por lo mismo que mtram (BUG-0022).
+    "sima-tseries[raw]>=0.2.6",  # simultaneous VARMA and VEC + MCP server (sima)
     # Nuevo en atsw 2.2.0: janus, el asistente de previsión y seguimiento. No
     # estima ni prevé: lee los ficheros que escriben los motores (el FORECAST
     # REPORT de fuf, drtran, drvarma y drvec y sus evaluaciones de origen
@@ -256,7 +260,10 @@ dependencies = [
     # seguimiento de un servicio y comprueba el caso escrito de una serie
     # contra sus hojas y su guion. No depende de ningún paquete de la suite;
     # [mcp] trae su servidor. >=0.2.0: la primera versión publicada.
-    "janus-tseries[mcp]>=0.2.0",  # forecasting and tracking + MCP server (janus)
+    # >=0.2.1 desde atsw 2.2.1: en Windows, las herramientas que lanzan fuf
+    # contestaban «not the program fuf», porque el hijo heredaba el stdin del
+    # servidor (BUG-0001).
+    "janus-tseries[mcp]>=0.2.1",  # forecasting and tracking + MCP server (janus)
 ]
 
 # One console script, and deliberately nothing else. The umbrella INSTALLS; it
