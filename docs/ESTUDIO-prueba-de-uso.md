@@ -175,3 +175,26 @@ anterior a 2.2.0, y nada se arregla aquí:
    el signo contrario al convenio de fuf. janus no lo nota, porque recalcula
    el error desde `actual` y `forecast`, pero quien lea la columna sí.
    Toca un motor: va al estudio, con la regla de oro.
+10. **En Windows, mtram, sima y janus no funcionaban con un cliente MCP**, y
+    éste sí se arregló (el analista, 19-dic-2026). En windows-latest, con
+    Python 3.10 y 3.14, `mtram.load_pre`, `sima.load_pre` y
+    `sima.load_example` no volvían, y `janus.evaluate_univariate` y
+    `janus.run_cycle` respondían «not the program fuf». La causa es una sola:
+    una DLL que se carga mientras el servidor lee stdin por la tubería del
+    cliente, o un proceso hijo que hereda ese stdin, se queda esperando. Las
+    herramientas importaban scipy y los motores al llamarlas, y janus lanzaba
+    fuf sin `stdin`. La pila del servidor (`USO_VOLCADO`) lo dejó en la carga
+    de la DLL de BLAS de scipy, y un servidor FastMCP mínimo lo reprodujo sin
+    nada de la suite. No lo trajo la rueda abi3: es el «tiempos de espera» de
+    la práctica 7 (drtran `docs/BUGS.md`), que se atribuyó a las ruedas.
+    Arreglado en drtran BUG-91 (#17), sima BUG-0022 (#56) y janus BUG-0001
+    (#4): cada servidor carga al arrancar lo que sus herramientas cargan, y
+    los hijos no reciben stdin. Con las tres ramas sobre atsw 2.2.0, la
+    prueba pasa en Windows (run 50522453713). Queda uno del mismo tipo en
+    drvec (`c_engine.py`, el `--version` del binario C sin `stdin`), sólo
+    para quien use ese binario.
+
+Para que un cuelgue no vuelva a agotar el job: cada llamada por el protocolo
+tiene un límite (`USO_LIMITE`, 900 s), una sesión que se rompe cuenta como
+fallo y la prueba sigue con las demás, y `USO_VOLCADO=N` arranca los
+servidores con `faulthandler`, que vuelca su pila cada N segundos.
