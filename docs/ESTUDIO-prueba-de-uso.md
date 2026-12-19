@@ -1,7 +1,10 @@
 # Estudio: la prueba de uso de atsw en las máquinas de GitHub
 
-19-dic-2026, después de publicar atsw 2.2.0. **Sin decidir**: es la propuesta
-para que el analista la apruebe antes de tocar `preflight-atsw.yml`.
+19-dic-2026, después de publicar atsw 2.2.0. **Decidido** por el analista el
+mismo día (§6): el job «Uso» es **posterior a la publicación**, y su objetivo
+es verificar que la suite es usable **en la totalidad de sus componentes**.
+Implementado en `atsw-suite/preflight/uso.py` y en los jobs `uso` y
+`uso-musl` de `preflight-atsw.yml`, que corren con `origen = pypi`.
 
 ## 1. Lo que hay y lo que falta
 
@@ -127,13 +130,48 @@ versión grande, o después de cambiar las instrucciones de un asistente.
 - El cliente MCP de verdad (Claude Desktop, Claude Code, …) con sus propios
   límites de tamaño y de tiempo. El script es un cliente mínimo.
 
-## 6. Lo que tiene que decidir el analista
+## 6. Lo que decidió el analista (19-dic-2026)
 
-1. Si el job «Uso» entra en el preflight y **bloquea** la publicación, como
-   `pruebas.py`.
-2. Con qué Python corre: los dos extremos (3.10 y 3.14), que es mi propuesta,
-   o los cinco.
-3. Si se hace también el workflow manual del agente (§4), y con qué clave.
-4. Qué hacer con los tres hallazgos del §3. Mi propuesta: el 1 y el 3 son
-   arreglos pequeños para la próxima versión de cada paquete; el 2 se queda
-   como está, y lo cubre la prueba.
+1. El job «Uso» es **post publicación**: corre con `origen = pypi`, después
+   del tag de atsw, como el paso 5 de `PUBLISHING.md` §4. El objetivo es
+   verificar que la suite es usable en la totalidad de sus componentes.
+2. Con los Python de los dos extremos, 3.10 y 3.14.
+3. El workflow del agente (§4) queda **pendiente**.
+4. Los hallazgos 1 y 3 del §3 se arreglan en la próxima versión de cada
+   paquete; el 2 se queda como está, y lo cubre la prueba.
+
+## 7. La implementación
+
+`uso.py` recorre, en `Mis datos/José/lf` y luego en `Mis datos/José/crlf`:
+
+- **por el protocolo MCP**: art (tres series, la ventana de estimación
+  incluida), mtram (hasta `evaluate` y `write_inp`), sima (el VARMA de la
+  puerta a la entrega, y el VEC del E1 hasta `estimate_vec`) y janus (el
+  informe de fuf, `evaluate_univariate` con `fuf-py`, la comparación de la
+  transferencia con su univariante, las tablas, y el ciclo de un servicio);
+- **por sus órdenes**: `fue-py` (estimar y `-f`), `fuf-py`, `pyfug`,
+  `drtran-py`, `drvarma`, `drvec-py` y `janus-cycle`.
+
+En Linux con atsw 2.2.0 de PyPI: 124 comprobaciones, unos 9 minutos.
+
+**Lo que encontró además**, al recorrer todos los componentes. Todo es
+anterior a 2.2.0, y nada se arregla aquí:
+
+5. **janus no encuentra fuf en una instalación por pip.** `evaluate_univariate`,
+   `run_cycle` y `janus-cycle` buscan un programa `fuf` en el PATH, o en
+   `$JANUS_FUF`. pip instala `fuf-py`, que sirve (su cabecera es «FUF 1.13»),
+   pero sólo si se le pasa explícitamente. Sin eso: «NOT RUN: fuf not found».
+   Por lo mismo, las pruebas del ciclo de la suite de janus se saltan en el
+   preflight (`needs_fuf`): fueron 6 tests saltados.
+6. **La orden `pyfug` no lee el CSV de art.** Lee la columna 0, que en ese
+   CSV es la fecha, y no tiene opción para elegir otra. Su `.inp` es el de
+   fug, no el de un modelo de fue: con un `.inp` de fue lee ceros sin avisar,
+   y falla después en el Box-Cox («λ=0 requires data+m > 0»). Igual desde
+   pyfug 2.0.3. La prueba usa un CSV de una columna.
+7. **`pyfug --format png` escribe un PDF** con `-a`.
+8. **`mtram.write_inp` falla si la carpeta de destino no existe** («No such
+   file or directory»), en vez de crearla.
+9. **El CSV de evaluación de drtran trae `error` = previsión − observado**,
+   el signo contrario al convenio de fuf. janus no lo nota, porque recalcula
+   el error desde `actual` y `forecast`, pero quien lea la columna sí.
+   Toca un motor: va al estudio, con la regla de oro.
