@@ -111,8 +111,8 @@ async def _sesion(srv, nombre, pasos, etiqueta, textos):
         ep = os.path.splitext(os.path.basename(cmd))[0]
         cargs = ["-c", "import faulthandler, sys; from importlib.metadata import entry_points; "
                  f"faulthandler.dump_traceback_later({int(volcado)}, repeat=True); "
-                 f"sys.exit(entry_points(group='console_scripts', name={ep!r})"
-                 "[0].load()())"] + cargs
+                 f"sys.exit(next(iter(entry_points(group='console_scripts', name={ep!r})))"
+                 ".load()())"] + cargs
         cmd = os.path.join(SCRIPTS, "python" + EXE)
     p = StdioServerParameters(command=cmd, args=cargs, env=ENV,
                               cwd=os.path.dirname(c["command"]))

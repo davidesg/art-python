@@ -289,12 +289,11 @@ jobs:
           $PY -m pip install -q --upgrade pip
           $PY -m pip install --no-cache-dir --only-binary fue,drvarma,drvec "atsw${ATSW_V:+==$ATSW_V}"
           $PY -m pip check
-      - name: EXPERIMENTO temporal (DLL perezosa en Windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        timeout-minutes: 10
-        continue-on-error: true
-        run: venv/Scripts/python atsw-suite/preflight/experimento_dll.py
+          # TEMPORAL: los arreglos del cuelgue en Windows, desde sus ramas
+          $PY -m pip install --no-deps --force-reinstall \
+            "git+https://github.com/davidesg/drtran-python@bug91-windows-stdio" \
+            "git+https://github.com/davidesg/sima-python@bug-0022-windows-stdio" \
+            "git+https://github.com/davidesg/janus-python@bug-0001-windows-stdio"
       - name: Uso
         shell: bash
         env:   # DIAGNÓSTICO temporal del cuelgue en Windows
