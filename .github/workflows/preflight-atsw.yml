@@ -22,6 +22,8 @@
 # versiones esperadas son las últimas de PyPI, en las ruedas que `pip download`
 # elige para esa plataforma.
 #
+# Con origen = pypi, también la prueba de uso (uso.py, jobs uso y uso-musl).
+#
 # Con origen = pypi y suites marcado, además, en macOS (arm64 e Intel) y
 # Windows: las siete suites completas (fue, pyfug, drvarma, drvec, drtran,
 # sima, art) contra lo instalado desde PyPI. Cada repo se clona en la tag de
@@ -258,6 +260,68 @@ jobs:
               fi
               /venv/bin/pip check
               /venv/bin/python atsw-suite/preflight/pruebas.py atsw-suite/preflight/data wh'
+
+  # La prueba de uso, después de publicar (docs/ESTUDIO-prueba-de-uso.md):
+  # cada componente por su entrada pública, los asistentes por el protocolo
+  # MCP como un cliente, en una carpeta con acentos, con datos LF y CRLF y
+  # un PATH con sólo el venv. Con los Python de los dos extremos.
+  uso:
+    name: Uso — ${{ matrix.os }} · Python ${{ matrix.python }}
+    if: inputs.origen == 'pypi'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest]
+        python: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: atsw-suite/preflight}
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}"}
+      - name: Instalar atsw desde PyPI, en limpio
+        shell: bash
+        env: {ATSW_V: "${{ inputs.atsw_version }}"}
+        run: |
+          python -m venv venv
+          if [ "$RUNNER_OS" = Windows ]; then PY=venv/Scripts/python; else PY=venv/bin/python; fi
+          $PY -m pip install -q --upgrade pip
+          $PY -m pip install --no-cache-dir --only-binary fue,drvarma,drvec "atsw${ATSW_V:+==$ATSW_V}"
+          $PY -m pip check
+      - name: Uso
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then PY=venv/Scripts/python; else PY=venv/bin/python; fi
+          $PY atsw-suite/preflight/uso.py atsw-suite/preflight/data
+
+  uso-musl:
+    name: Uso — Alpine (musllinux) ${{ matrix.os }} · Python ${{ matrix.python }}
+    if: inputs.origen == 'pypi'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+        python: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: atsw-suite/preflight}
+      - name: Instalar y usar en python:${{ matrix.python }}-alpine
+        env: {ATSW_V: "${{ inputs.atsw_version }}"}
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w -e ATSW_V \
+            python:${{ matrix.python }}-alpine sh -c '
+              set -e
+              # matplotlib no publica rueda musllinux aarch64: pip la compila.
+              # El compilador queda fuera del PATH de la prueba, que es el del venv
+              apk add --no-cache build-base pkgconf freetype-dev libpng-dev >/dev/null
+              python -m venv /venv
+              /venv/bin/pip install -q --upgrade pip
+              /venv/bin/pip install --no-cache-dir --only-binary fue,drvarma,drvec "atsw${ATSW_V:+==$ATSW_V}"
+              /venv/bin/pip check
+              /venv/bin/python atsw-suite/preflight/uso.py atsw-suite/preflight/data'
 
   suites:
     # una suite por job: en el Mac Intel con motores en Python (antes de
