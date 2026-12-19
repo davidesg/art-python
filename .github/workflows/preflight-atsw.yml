@@ -329,6 +329,8 @@ jobs:
           case $SUITE in
             fue)   cd s/fue; A="--import-mode=importlib tests" ;;
             pyfug) cd s;     A="t_pyfug" ;;
+            # su pytest lleva pythonpath = ["src"]: sin anularlo, el árbol tapa al venv
+            janus) cd s/janus; A="-o pythonpath= tests" ;;
             *)     cd s/$SUITE; A="tests" ;;
           esac
           # el bash de Actions va con -e y pipefail: el rc se recoge a mano
