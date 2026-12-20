@@ -854,11 +854,18 @@ Loads the model from inp_path (fitted .pre), computes forecasts, writes a
 fuf file to output_fuf_path for future updates, and writes the full
 Treadway/Jenkins HTML forecast report (tables + charts) to output_html.
 
+THE FUF FILE IS fuf's INPUT, X.inp, NOT ITS OUTPUT: this tool does not run
+fuf. A name without extension gets .inp; a name in .out gets it replaced
+(Buffalo_f.out -> Buffalo_f.inp). The fuf report that janus reads
+(forecast_report, summary_table) is X.out, written by `fuf-py X` (or the
+fuf program) on that file. The reply says both names.
+
 Parameters
 ----------
 inp_path        : fitted model file (.pre)
 horizon         : number of periods ahead to forecast (e.g. 24)
-output_fuf_path : path to write the fuf input file (for update_and_forecast)
+output_fuf_path : path of the fuf INPUT file, X.inp (for
+                  update_and_forecast, and for `fuf-py X`)
 output_html     : path to write the fue HTML forecast report (required)
 
 ---

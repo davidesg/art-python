@@ -4,7 +4,7 @@ In-repo bug tracker for **ART (art-tseries)**.  One Markdown file per bug (`BUG-
 
 New report: `art-bug new` (or copy `TEMPLATE.md`).  Validate: `art-bug check`.  A fix commit references the id, e.g. `fix(pipeline): BUG-0001 …`.
 
-**271 report(s), 7 open.**
+**273 report(s), 7 open.**
 
 | id | status | sev | component | title | fixed in |
 |----|--------|-----|-----------|-------|----------|
@@ -274,6 +274,8 @@ New report: `art-bug new` (or copy `TEMPLATE.md`).  Validate: `art-bug check`.  
 | [BUG-0271](BUG-0271-lo-extramuestral-no-puede-declarar-la-duracion-de-un-suceso-transitorio.md) | fixed | medium | interventions | Lo extramuestral no puede declarar la DURACIÓN de un suceso transitorio, y la Llamada 2 fija siempre la configuración transitoria más corta aunque quede fuera de banda | unreleased |
 | [BUG-0273](BUG-0273-las-herramientas-aceptan-en-silencio-argumentos-que-no-existen.md) | fixed | medium | mcp-tools | Las herramientas MCP aceptan en silencio argumentos que no existen — un parámetro mal escrito o inventado se descarta y la respuesta llega como si se hubiera usado | unreleased (after 0.2.6) |
 | [BUG-0275](BUG-0275-el-lr-de-una-intervencion-no-queda-como-contraste-en-el-guion.md) | fixed | medium | guion | El LR de una intervención (modelo sin ella frente a modelo con ella) no queda como contraste en el guion | unreleased (after 0.2.6) |
+| [BUG-0276](BUG-0276-el-servidor-anuncia-la-version-de-la-libreria-mcp.md) | fixed | low | mcp | El servidor MCP de art anuncia como versión la de la librería mcp, no la suya | unreleased (after 0.2.7) |
+| [BUG-0277](BUG-0277-generate-forecast-escribe-x-out-inp.md) | fixed | low | mcp | generate_forecast con output_fuf_path en .out escribe X.out.inp, y no dice que el informe de fuf hay que hacerlo aparte | unreleased (after 0.2.7) |
 | [BUG-0020](BUG-0020-the-boxcox-lambda-for-IPC_ES-flipped-from-1-to-0.md) | wontfix | low | identification | art now picks lambda=0 for IPC_ES where on 2026-08-07 it picked lambda=1 — the first rung of the identification moved | — |
 | [BUG-0089](BUG-0089-la-regla-de-treadway-es-exacta-antes-del-arma-y-conservadora-despues.md) | wontfix | low | interventions | FALENCIA (no defecto): la regla de Treadway es EXACTA antes de especificar el ARMA y conservadora después — lo que resulta ser una justificación medida del orden del protocolo, «lo más obvio primero» | — |
 | [BUG-0205](BUG-0205-el-intervalo-de-prevision-sale-simetrico-en-nivel.md) | wontfix | low | mcp-tools | El intervalo al 95 % de la tabla de previsión sale simétrico en nivel en modelos en logaritmos — es la aproximación del método delta, no exp(ŷ ± 1,96 s); a 24 meses del airline, [383, 668] frente a [401, 689] | — |

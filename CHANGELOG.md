@@ -4,6 +4,21 @@ This monorepo ships **art-tseries** (Box-Jenkins-Treadway toolkit + MCP server, 
 the repo root) and **atsw** (the umbrella meta-package, in `atsw-suite/`). See
 `bugs/` for the full reports. Release tags: `art-v*` (art-tseries), `atsw-v*` (atsw).
 
+## art-tseries — unreleased
+
+**The server announces its own version (BUG-0276).** `serverInfo.version` in
+the `initialize` was the version of the `mcp` library (1.30.0): a client
+showed «ART 1.30.0». Now it is art-tseries's.
+
+**`generate_forecast` with a `.out` name writes `X.inp` (BUG-0277).** The fuf
+file it writes is fuf's INPUT; a name in `.out` got `.inp` appended
+(`Buffalo_f.out.inp`). Now the extension is replaced, and the tool's
+documentation and its reply say that the fuf report janus reads, `X.out`, is
+written by `fuf-py X` on that file.
+
+Both found by the use test of the suite (docs/ESTUDIO-prueba-de-uso.md §3,
+findings 1 and 3).
+
 ## atsw 2.2.1 — 2026-12-19
 
 **The suite works on Windows with an MCP client.** On Windows, mtram and sima
