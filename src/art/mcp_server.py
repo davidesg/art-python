@@ -997,6 +997,10 @@ def _modo_del_sobre(modo: str) -> str:
     return "guiado" if (modo or "guiado") == "guiado" else "autónomo"
 
 mcp = FastMCP("ART — A Real-Time Time-Series Analysis", instructions=_INSTRUCTIONS)
+# BUG-0276: FastMCP no recibe la versión del servidor, y sin ella el
+# `initialize` anuncia la de la librería mcp («ART 1.30.0»).
+from art import __version__ as _art_version   # noqa: E402
+mcp._mcp_server.version = _art_version
 
 
 # ---------------------------------------------------------------------------
@@ -12694,7 +12698,14 @@ def _forecast_date(start: tuple, nobs: int, freq: int, offset: int = 0) -> str:
 
 
 def _fuf_path(path: str) -> str:
-    """Ensure fuf file path ends with .inp (required by fue.load_fuf)."""
+    """Ensure fuf file path ends with .inp (required by fue.load_fuf).
+
+    BUG-0277: a name ending in .out is the OUTPUT fuf would write from this
+    file, not its input: its extension is replaced (X.out -> X.inp), instead
+    of appending one (X.out.inp, and then fuf writes X.out.out).
+    """
+    if path.endswith(".out"):
+        return path[:-len(".out")] + ".inp"
     if not path.endswith(".inp") and not path.endswith(".pre"):
         path += ".inp"
     return path
@@ -12746,11 +12757,18 @@ def generate_forecast(inp_path: str,
     fuf file to output_fuf_path for future updates, and writes the full
     Treadway/Jenkins HTML forecast report (tables + charts) to output_html.
 
+    THE FUF FILE IS fuf's INPUT, X.inp, NOT ITS OUTPUT: this tool does not run
+    fuf. A name without extension gets .inp; a name in .out gets it replaced
+    (Buffalo_f.out -> Buffalo_f.inp). The fuf report that janus reads
+    (forecast_report, summary_table) is X.out, written by `fuf-py X` (or the
+    fuf program) on that file. The reply says both names.
+
     Parameters
     ----------
     inp_path        : fitted model file (.pre)
     horizon         : number of periods ahead to forecast (e.g. 24)
-    output_fuf_path : path to write the fuf input file (for update_and_forecast)
+    output_fuf_path : path of the fuf INPUT file, X.inp (for
+                      update_and_forecast, and for `fuf-py X`)
     output_html     : path to write the fue HTML forecast report (required)
     """
     try:
@@ -12785,7 +12803,9 @@ def generate_forecast(inp_path: str,
             f"({last_date} → {end_date}, horizonte={horizon})\n\n"
             f"σ̂_a = {fr.sigma2**0.5:.6f}\n\n"
             + table + "\n\n"
-            f"Archivo fuf: {output_fuf_path}\n"
+            f"Archivo fuf (su entrada): {output_fuf_path}\n"
+            f"El informe de fuf ({output_fuf_path[:-4]}.out), el que lee "
+            f"janus, lo escribe `fuf-py {output_fuf_path[:-4]}`.\n"
             f"Informe HTML: {output_html}"
         )
         return [TextContent(type="text", text=text)]
