@@ -19,6 +19,32 @@ written by `fuf-py X` on that file.
 Both found by the use test of the suite (docs/ESTUDIO-prueba-de-uso.md §3,
 findings 1 and 3).
 
+## atsw — unreleased
+
+**`atsw-check`: test the installed suite with one command.** A user runs
+`atsw-check` (about 5 minutes) or `atsw-check --quick` (15 s), and the suite
+tests itself in a temporary folder:
+- the provenance and versions of every package;
+- the C engines from binary wheels;
+- the four assistants;
+- reference results: Lütkepohl and Poskitt's VAR(1), logL −669.129921, and
+  the VEC of Lütkepohl's E1, logL 750.524709;
+- a whole analysis through the MCP protocol, from art to janus, and every
+  engine's command.
+
+It prints a table of package, version, wheel and engine, writes a report to
+attach to an issue, and exits with 1 on a failure.
+
+It is the release preflight's two scripts moved into the package (`atsw.check`):
+- `pruebas.py` is now `install.py` and `reference.py`;
+- `uso.py` is now `use.py`;
+- their data are in `atsw/check/data`.
+
+The preflight and `distros.sh` call it with `--ci`, which requires binary wheels
+and a PATH without compilers and runs the walk with LF and with CRLF data. CI
+and the user run the same code. The servers' stderr goes to a log in the work
+folder, not to the terminal.
+
 ## atsw 2.2.1 — 2026-12-19
 
 **The suite works on Windows with an MCP client.** On Windows, mtram and sima

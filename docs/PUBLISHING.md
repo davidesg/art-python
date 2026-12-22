@@ -134,7 +134,8 @@ si se quiere que la suite arrastre los arreglos hay que:
 3. lanzar el *Preflight atsw* (`preflight-atsw.yml`) con `origen = repos`: construye
    desde las cabezas de los repos las ruedas de los motores compilados (fue,
    drvarma y drvec) y las puras, instala atsw en limpio en cada sistema y Python,
-   y corre `atsw-suite/preflight/pruebas.py`,
+   y corre `atsw-check --ci --no-use` (el paquete atsw, `atsw.check`; antes
+   `atsw-suite/preflight/pruebas.py`),
 4. etiquetar `atsw-v*`,
 5. repetir el preflight con `origen = pypi` y `suites` marcado: es la prueba de
    lo publicado, y con `suites` corre además las ocho suites completas en
@@ -145,7 +146,7 @@ si se quiere que la suite arrastre los arreglos hay que:
 6. y la prueba en distribuciones Linux, en esta máquina, con podman:
    `atsw-suite/preflight/distros.sh X.Y.Z`. Instala atsw de PyPI en diez
    imágenes —glibc de 2.28 (AlmaLinux 8) a la última (Arch), y musl
-   (Alpine)— con el Python de cada una, y corre el mismo `pruebas.py`. Cubre
+   (Alpine)— con el Python de cada una, y corre el mismo `atsw-check --ci --no-use`. Cubre
    lo que GitHub no tiene: libc antiguas y los Python que trae cada
    distribución. Así salieron BUG-0254 de art y BUG-0009 de sima con atsw
    2.1.0.

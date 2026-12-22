@@ -22,6 +22,34 @@ pure-Python fallback, so the suite installs everywhere.
 | **JANUS** | `janus-tseries` | The `janus` server: forecasting and tracking. Models judged by their out-of-sample forecasts, the bulletin of a service, and the written case of a series checked against its sheets |
 | **SIMA** | `sima-tseries` | The `sima` server: Jenkins and Alavi, Tiao and Box, and the echelon form, from art's models or the raw table; the VEC when the series are cointegrated |
 
+## Check your installation
+
+```bash
+atsw-check            # the whole suite, as a user would use it (about 5 minutes)
+atsw-check --quick    # the installation, the compiled engines and the assistants (15 s)
+```
+
+`atsw-check` tests the installed suite in a temporary folder and leaves your
+files alone:
+
+1. every package comes from this environment, at a version atsw accepts;
+2. fue, drvarma and drvec load their C engines from binary wheels;
+3. the four assistants list their tools;
+4. reference results are reproduced, among them the restricted VAR(1) of
+   Lütkepohl and Poskitt (1996), logL −669.129921, and the cointegrated VEC of
+   Lütkepohl's E1, logL 750.524709;
+5. a whole analysis runs through the MCP protocol, as a client would drive it:
+   art → fuf → mtram → sima (VARMA and VEC) → janus. Then each engine's own
+   command runs too: `fue-py`, `fuf-py`, `pyfug`, `drtran-py`, `drvarma`,
+   `drvec-py` and `janus-cycle`. The work folder has spaces and accents in its
+   name, and the PATH holds only this environment.
+
+It ends with a table of every package, its version, its wheel and its engine,
+and writes a report you can attach to an issue. It exits with 1 if anything
+fails. A pure-Python wheel where a binary one was expected is a warning: the
+suite works, more slowly. The release preflight runs the same code with `--ci`,
+where that warning is a failure.
+
 ## The three assistants, and when to move between them
 
 They are **separate servers on purpose**. An MCP client sees every connected

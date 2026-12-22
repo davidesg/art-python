@@ -1,7 +1,7 @@
 #!/bin/bash
 # La prueba de instalación limpia de atsw en distribuciones Linux, con podman:
 # en cada imagen, Python del sistema (>= 3.10), atsw desde PyPI con las ruedas
-# binarias de fue, drvarma y drvec, `pip check` y atsw-suite/preflight/pruebas.py
+# binarias de fue, drvarma y drvec, `pip check` y `atsw-check --ci --no-use`
 # (procedencia, motores C, asistentes, funcionamiento) — lo mismo que el job
 # «Prueba» de preflight-atsw.yml con origen=pypi, en otras libc y otros Python.
 #
@@ -44,7 +44,7 @@ for img in "${IMGS[@]}"; do
       ls /tmp/wh
       /venv/bin/pip install -q --no-cache-dir --only-binary fue,drvarma,drvec atsw==$V
       /venv/bin/pip check
-      /venv/bin/python atsw-suite/preflight/pruebas.py atsw-suite/preflight/data /tmp/wh" >"$log" 2>&1
+      /venv/bin/python -m atsw.check --ci --no-use --wheels /tmp/wh" >"$log" 2>&1
   rc=$?
   [ $rc = 0 ] || fallos=$((fallos + 1))
   printf '%-45s %s\n' "$img" "$([ $rc = 0 ] && echo OK || echo "FALLA (rc $rc)") — $(grep -m1 -E '^Python ' "$log")"

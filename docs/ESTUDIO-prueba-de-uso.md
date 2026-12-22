@@ -6,6 +6,14 @@ es verificar que la suite es usable **en la totalidad de sus componentes**.
 Implementado en `atsw-suite/preflight/uso.py` y en los jobs `uso` y
 `uso-musl` de `preflight-atsw.yml`, que corren con `origen = pypi`.
 
+> **Desde atsw 2.2.2 (22-dic-2026)** `uso.py` y `pruebas.py` son el paquete
+> `atsw.check`, la orden `atsw-check` que corre cualquier usuario: `use.py` es
+> la prueba de uso, e `install.py` con `reference.py` lo que era `pruebas.py`.
+> El preflight los llama como `atsw-check --ci --only-use` y
+> `atsw-check --ci --no-use --wheels wh`. Los datos están en
+> `atsw-suite/src/atsw/check/data`. Lo que sigue describe el diseño con los
+> nombres de entonces.
+
 ## 1. Lo que hay y lo que falta
 
 El preflight (`docs/PUBLISHING.md` §4, pasos 3, 5 y 6) instala atsw en limpio

@@ -154,7 +154,7 @@ y 0.3.0 hay un trabajo de depurar y un cambio importante de arquitectura»*.
       probando las ruedas en un entorno limpio: `docs/PUBLISHING.md` §5.
 - [x] **Que una prueba llame a herramientas que escriban de verdad** (2026-10-15):
       el workflow manual *Preflight atsw* (`.github/workflows/preflight-atsw.yml`,
-      `atsw-suite/preflight/pruebas.py`) instala en limpio en todas las
+      `atsw-suite/preflight/pruebas.py`, desde atsw 2.2.2 `atsw-check`) instala en limpio en todas las
       plataformas con ruedas y estima con art, mtram y sima. Con `origen=repos`
       antes del tag; con `origen=pypi`, lo publicado.
 - [x] **Versiones, CHANGELOG y publicación** (2026-10-15): superado por atsw
