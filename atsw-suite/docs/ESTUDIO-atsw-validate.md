@@ -1,0 +1,178 @@
+# Estudio: `atsw-validate`, la prueba completa para JOSS
+
+*22-dic-2026. Estudio previo a escribir código; las cifras están medidas en
+esta fecha con la suite de PyPI (atsw 2.2.1: fue 0.1.23, drvarma 0.4.0,
+drtran 0.2.9, drvec 0.1.3, sima 0.2.6), statsmodels 0.15.0 y R 4.3.3.*
+
+## 1. Qué es y en qué se distingue de `atsw-check`
+
+| | `atsw-check` (ya fusionado, art-python #53) | `atsw-validate` (este estudio) |
+|---|---|---|
+| Pregunta | ¿funciona mi instalación? | ¿son correctos los números? |
+| Contra qué | resultados de referencia de la propia suite | oráculos externos y artículos publicados |
+| Dependencias | ninguna extra | `atsw[validation]`: statsmodels, pytest |
+| Duración | 15 s (`--quick`) a 6 min | minutos; `--full` añade los bootstrap |
+| Salida | informe OK/WARN/FAIL | las tablas 3.2 y 3.3 de la propuesta y un `VALIDATION.md` generado |
+
+Mismo esqueleto que `atsw-check`: paquete `atsw.validate`, consola
+`atsw-validate`, `python -m atsw.validate`, el `Checker` y el informe
+compartidos.
+
+    pip install atsw[validation]
+    atsw-validate                 # 3.2 y 3.3 rápidas; imprime las tablas
+    atsw-validate --full          # además, los contrastes de rango por bootstrap
+    atsw-validate --tests         # además, la batería pytest de cada porte, en su tag
+    atsw-validate --write VALIDATION.md
+
+`VALIDATION.md` se **genera**, nunca se escribe a mano. Cada fila lleva tres
+datos: la cifra de la fuente, la de atsw y la diferencia. Al pie van la
+plataforma, las versiones y la fecha.
+
+## 2. Cada fila comprueba dos cosas
+
+1. **Acuerdo con la fuente.** Se mide con la tolerancia propia de esa fuente:
+   - un oráculo que corre en vivo, con tolerancia numérica;
+   - un artículo, con la precisión con que está impreso: medio dígito de la
+     última cifra.
+2. **Regresión.** La cifra de atsw se compara con la registrada en el paquete,
+   con tolerancia estrecha.
+
+Donde la fuente difiere y la documentación del ejemplo da la razón, la fila
+lo dice («difiere: razón») y no falla. Son los casos del signo del MA en
+Lütkepohl–Poskitt, de la V(l) bivariante de Jenkins–Alavi y de la M(l) de
+Tiao–Box para l ≥ 9. Un FAIL significa que **atsw se ha movido**, no que un
+artículo redondee de otro modo. Enseñar las discrepancias explicadas es lo que
+hace creíble el resto (propuesta §3.4).
+
+## 3. Tabla 3.2: exactitud frente a oráculos
+
+### 3.2.1 El airline: la referencia es Box y Jenkins
+
+La referencia primaria es **Box y Jenkins, serie G**: el modelo
+(0,1,1)(0,1,1)₁₂ sobre log(pasajeros) y las estimaciones que imprime el libro.
+
+**Convenio de signo.** La suite escribe el MA como Box y Jenkins,
+θ(B) = 1 − θ₁B. statsmodels y R lo escriben con signo +. El desvío es de esas
+suites, no de la nuestra, y la tabla lo presenta así: «statsmodels y R
+publican −θ».
+
+Medido con fue, `refactor=1`, sin media:
+
+| | fue | statsmodels (en vivo) | R `arima` (valores guardados) |
+|---|---|---|---|
+| θ | 0.401823 | 0.401593 (publica −θ) | 0.401827 (publica −θ) |
+| Θ | 0.556937 | 0.556909 (publica −Θ) | 0.556947 (publica −Θ) |
+| e.e. θ, Θ | 0.089645, 0.073104 | 0.089663, 0.073118 con `cov_type="approx"` | 0.089644, 0.073099 |
+| logL | 244.696487 | 244.696483 | 244.699531; sobre ∇∇₁₂ log y: **244.696487** |
+
+Hay dos hallazgos que el estudio deja escritos.
+
+- **La logL de R.** `arima` con las diferencias dentro del modelo da 3e-3 más.
+  No es fue: R trata las diferencias con un arranque difuso aproximado. Sobre la
+  serie ya diferenciada, R coincide con fue en 3e-8 y en θ hasta 1e-6.
+  Comprobado. La fila de R guarda las dos cifras, con la nota.
+- **Los errores estándar de statsmodels.** El valor por defecto
+  (`cov_type="opg"`) da 0.0730 y 0.0963, que no son comparables. La hessiana
+  numérica (`"approx"`) es la de fue y coincide hasta 2e-4 relativo. El script
+  usa `"approx"` y lo dice. statsmodels para antes que fue: sus θ difieren
+  2e-4, pero su logL solo 4e-6.
+
+**Pendiente.** Las cifras del libro de Box y Jenkins. No están en ningún repo
+de la suite (solo Θ̂ = 0.557 en BUG-0193, que es de fue) y no las escribo de
+memoria. Hace falta la edición y la tabla que hay que citar. Según esa edición
+cambia la tolerancia:
+- si el libro imprime estimaciones por mínimos cuadrados con
+  retropredicción, Θ puede no coincidir con la MV exacta en la cifra impresa,
+  y la fila lo diría;
+- si son de MV exacta, deben coincidir a la precisión impresa.
+
+Datos: `tests/fixtures/bug_0192/airline_serie_G.csv` ya está en art-python; se
+copia a `atsw/validate/data/`.
+
+### 3.2.2 Resto de oráculos
+
+| Caso | Oráculo | Qué se compara | Medido hoy | Tolerancia propuesta |
+|---|---|---|---|---|
+| WTI–IPC, VAR(1) y VARMA(1,1), 100·∇ln | statsmodels `VARMAX`, en vivo | logL **en el mismo punto** (μ → c = (I−Φ)μ, Σ por Cholesky, MA de statsmodels = −Θ) | 1.17e-7 en los dos | 1e-6 |
+| VAR, VMA, VARMA simulados (k = 2, 3) | `VARMAX`, en vivo | logL en el mismo punto; óptimos | por medir (`drvarma.datasets.varma_cases`) | 1e-6 en el punto; 1e-3 en el óptimo |
+| Ajuste conjunto diagonal = suma de univariantes | fue | logL | 3.9e-7 (filas de la revisión, drtran) | 1e-6 |
+| VEC sin MA, simulado | Johansen (`VECM` de statsmodels; R `urca::ca.jo` guardado) | rango, β normalizado, α | por medir; la revisión dio β 0.5206 frente a 0.5198 | rango igual; β 1e-2 relativo (Johansen es MV condicionada; drvec, exacta) |
+| Funciones de transferencia, 7 casos | TASTE | — | **comparado en privado**: sin script ni salidas publicadas | — |
+
+El caso WTI–IPC confirma, en el mismo punto, que la diferencia de logL que
+anota `COMPARISON_STATSMODELS.md` (−926.35 frente a −929.73) es de óptimos
+distintos, no de la verosimilitud. Su texto se corrige cuando se haga el
+script.
+
+**Los valores de R** se guardan en `atsw/validate/data/r_reference.json`, con
+el script R que los produce (`validate/r/*.R`) para regenerarlos. El usuario no
+necesita R. Paquetes R presentes aquí: `vars` y `urca`. `MTS` no está.
+
+## 4. Tabla 3.3: replicación de resultados publicados
+
+Los datos de los siete ejemplos viajan ya en la rueda de sima
+(`sima/material/examples/*/data` y `art/`). Las llamadas son las funciones de
+`sima.mcp_server`, como en cada `run.py`.
+
+| Ejemplo | Qué se reproduce | Coste | Por defecto |
+|---|---|---|---|
+| Box y Jenkins, serie G | el airline (§3.2.1) | s | sí |
+| tiao_box | M(l), Tabla 12, l = 1..8 a la cifra impresa; l ≥ 9 «difiere»; VAR(6) φ₁₁(1); la retroalimentación espuria de la Tabla 14 (LR 32.2); el AR(6) restringido (5.7); pesos de la Tabla 13 | s | sí |
+| lutkepohl_poskitt | Tabla 1 (índices de Kronecker); Tabla 2: log\|Σ̃\| (+27.63 de escala), VAR(1) y MA(1) restringidos con e.e. (MA: signo de Box y Jenkins) | s | sí |
+| jenkins_alavi | univariantes §4.2; Tabla IV; Tabla VIII univariante | s a 2 min | sí, salvo la Tabla VIII bivariante («difiere», razón escrita) |
+| flour_prices | raíz del contraste (Tiao y Tsay 0.88 frente a 0.87) | s | sí; el rango por bootstrap, con `--full` |
+| johansen_juselius | vector normalizado en LRM; exogeneidad débil | s | sí; el rango (B = 499), con `--full` |
+| lutkepohl_e1 | r̂ = 1, el único resultado del libro | ~47 min en Python puro | solo `--full` |
+| martin_manjon_treadway | **por decidir**: está en la rueda 0.2.6 pero no en `main` de sima-python | — | — |
+
+Los bootstrap usan la semilla fija del C (987654321). Con `--full` pueden usar
+la caché que trae el ejemplo **solo** si coincide la plataforma del motor; si
+no, se recalcula y se dice.
+
+## 5. `--tests`: las baterías de cada porte
+
+Para cada paquete instalado, `--tests`:
+1. clona su repo público en el tag de esa versión (`v0.1.23`, `art-v0.2.7`,
+   `sima-v0.2.6`, `atsw-v2.2.1`…);
+2. corre su pytest contra lo instalado, no contra el árbol clonado.
+
+Necesita git y red. Las baterías del C (`make check`) quedan fuera: piden
+compilador y su prueba es el CI de atsw-gui en tres plataformas. La fila lo
+dice.
+
+**Riesgo que hay que medir antes de prometerlo.** Algunas pruebas buscan
+hermanos privados por variables de entorno (por ejemplo, `c_drtran()` en
+drtran-python). Tienen que saltarse limpias sin ellos. Se verifica repo a repo,
+y donde no se salten es un arreglo en ese repo, con su PR. Esto enlaza con el
+bloqueante «CI con pytest en art-python, drtran-python y pyfug».
+
+drvec vive en atsw-gui: su tag es `drvec-v*`. `--tests` clona solo
+`engines/drvec`, con checkout disperso.
+
+## 6. Lo que se genera además de las tablas
+
+- **3.1 Procedencia.** Texto fijo en el paquete, con las referencias completas.
+- **3.4 Problemas conocidos.** Una lista mantenida a mano en el paquete. Los
+  cuatro de la propuesta del 26-nov hay que revisarlos uno por uno, porque
+  alguno puede estar ya arreglado.
+- **`--report FILE`.** JSON con cada fila.
+
+## 7. Dónde vive y cómo entra en CI
+
+- **Ubicación.** Ahora en `atsw-suite/src/atsw/validate/`, junto a `check`. Se
+  muda con el metapaquete al repo nuevo de JOSS (decisión 3).
+- **CI.** El preflight corre `atsw-validate` (el conjunto rápido) en los tres
+  sistemas, con Python 3.12, porque las tolerancias numéricas también hay que
+  verlas fuera de Linux. `--full` y `--tests` se corren a mano antes de
+  publicar. PUBLISHING.md gana ese paso.
+
+## 8. Preguntas para David
+
+1. **Box y Jenkins.** ¿Qué edición y qué tabla de la serie G cito, y son
+   estimaciones de MV exacta o de mínimos cuadrados con retropredicción?
+2. **martin_manjon_treadway.** ¿Entra en 3.3? Está en la rueda publicada pero
+   no en `main` de sima-python.
+3. **Defecto y `--full`.** ¿Conforme con el reparto: rápido por defecto y
+   bootstrap solo con `--full`?
+4. **Filas «difiere: razón».** ¿Cuentan como superadas cuando la razón está
+   documentada?
