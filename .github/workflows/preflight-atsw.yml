@@ -211,6 +211,12 @@ jobs:
           else
             V=$(ls wh/atsw-*.whl | sed -E 's/.*atsw-([^-]+)-.*/\1/')
             $PY -m pip install --find-links wh --only-binary fue,drvarma,drvec "atsw==$V"
+            # lo construido, y no lo de PyPI: con la misma versión que una ya
+            # publicada (art-tseries con arreglos sin publicar, atsw antes de
+            # versionar) pip puede quedarse con la de PyPI. Se reinstalan los
+            # paquetes de la suite desde wh sin índice
+            $PY -m pip install --no-index --find-links wh --no-deps --force-reinstall \
+              --only-binary fue,drvarma,drvec atsw fue pyfug drvarma drvec art-tseries drtran sima-tseries janus-tseries
           fi
           $PY -m pip check
           $PY -m pip list | grep -i -E '^(fue|pyfug|drvarma|drvec|art-tseries|drtran|sima-tseries|janus-tseries|atsw) '
@@ -259,6 +265,9 @@ jobs:
               else
                 V=$(ls wh/atsw-*.whl | sed -E "s/.*atsw-([^-]+)-.*/\1/")
                 /venv/bin/pip install --find-links wh --only-binary fue,drvarma,drvec "atsw==$V"
+                # lo construido, y no lo de PyPI (ver el job Prueba)
+                /venv/bin/pip install --no-index --find-links wh --no-deps --force-reinstall \
+                  --only-binary fue,drvarma atsw fue pyfug drvarma drvec art-tseries drtran sima-tseries janus-tseries
               fi
               /venv/bin/pip check
               /venv/bin/python -m atsw.check --ci --no-use --wheels wh'
