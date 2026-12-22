@@ -92,18 +92,28 @@ Hay tres hallazgos que el estudio deja escritos.
   numérica (`"approx"`) es la de fue y coincide hasta 2e-4 relativo. El script
   usa `"approx"` y lo dice.
 
-**La fuente: Box y Jenkins (1970), primera edición, serie G** (lo dice David;
-el airline está en el libro desde la primera edición). Las cifras se citan de
-esa edición.
+**La fuente: Box y Jenkins, serie G.** El airline está en el libro desde la
+primera edición (1970), según David. Las cifras se han leído en la **quinta
+edición**: Box, Jenkins, Reinsel y Ljung (2015), §9.2, págs. 322–323. Es la
+que hay en local; la primera no se ha podido comprobar.
 
-**Pendiente.** Las cifras impresas. No están en ningún repo
-de la suite (solo Θ̂ = 0.557 en BUG-0193, que es de fue) y no las escribo de
-memoria. Hace falta la edición y la tabla que hay que citar. Según esa edición
-cambia la tolerancia:
-- si el libro imprime estimaciones por mínimos cuadrados con
-  retropredicción, Θ puede no coincidir con la MV exacta en la cifra impresa,
-  y la fila lo diría;
-- si son de MV exacta, deben coincidir a la precisión impresa.
+El libro imprime **dos** estimaciones, y la fila reproduce las dos:
+
+| | θ | Θ | σ² | logL | fue | criterio |
+|---|---|---|---|---|---|---|
+| Mínimos cuadrados (el texto, pág. 322) | 0.40 ± 0.08 | 0.61 ± 0.07 | 1.34 × 10⁻³ | — | por calcular | precisión impresa, minimizando la suma de cuadrados incondicional S(θ, Θ) |
+| Verosimilitud exacta (salida de R impresa, pág. 323) | 0.4018 (0.0896) | 0.5569 (0.0731) | 0.001348 | 244.7 | 0.401823 (0.089645), 0.556937 (0.073104), 0.0013481, 244.6965 | **coincide en todas las cifras impresas** |
+
+El propio libro explica, en la pág. 323, por qué el Θ de mínimos cuadrados
+(0.61) no es el de la verosimilitud exacta (0.56): la verosimilitud completa
+incluye el determinante. En la misma página da la razón del convenio: «R
+define los operadores de media móvil con signo positivo, al contrario que los
+signos negativos de este texto».
+
+Así que la fila de mínimos cuadrados no es un «difiere». Mide otro estimador,
+y para reproducirla atsw tiene que minimizar S(θ, Θ) sin el determinante. Si
+fue no lo ofrece, el script lo calcula con las innovaciones de fue y lo dice.
+Queda por medir.
 
 Datos: `tests/fixtures/bug_0192/airline_serie_G.csv` ya está en art-python; se
 copia a `atsw/validate/data/`.
@@ -209,8 +219,8 @@ drvec vive en atsw-gui: su tag es `drvec-v*`. `--tests` clona solo
 ## 8. Preguntas para David
 
 Respuestas de David (22-dic): 1, la primera edición; 2, sí; 3, sí; 4, sí.
-Queda abierta una sola cosa: **las cifras de la serie G que imprime la primera
-edición**. No hay copia del libro en la máquina.
+Las cifras de la serie G se leyeron en la quinta edición (§3.2.1). No queda
+ninguna pregunta abierta.
 
 Preguntas originales:
 
