@@ -47,8 +47,10 @@ folder, not to the terminal.
 
 **`atsw-validate`: the numbers against external oracles.** Install it with
 `pip install "atsw[validation]"`; it takes under a minute and can write
-`VALIDATION.md` (design: `atsw-suite/docs/ESTUDIO-atsw-validate.md`). This
-release has the oracles' table, with 40 rows:
+`VALIDATION.md` (design: `atsw-suite/docs/ESTUDIO-atsw-validate.md`). Two
+tables, about 7 minutes:
+
+**The oracles** (40 rows, `--only oracles`, under a minute):
 - **Box and Jenkins' series G:** both estimates the book prints are
   reproduced to every printed digit. Their own least squares (an
   approximation without the determinant) gives θ 0.40 and Θ 0.61; the exact
@@ -65,6 +67,28 @@ release has the oracles' table, with 40 rows:
 - **R's MTS::VMAe**, the only exact multivariate estimator in R, stops short:
   its point is 7e-4 lower in exact logL.
 - **TASTE:** compared privately.
+
+**The replications** of published results, through sima's worked examples:
+- **Tiao and Box (1981):** M(l) of Table 12, to the printed digit; the AR(6),
+  the spurious feedback at AR(2) (Table 14) and the restricted AR(6) (5.7).
+- **Lütkepohl and Poskitt (1996):** the indices (Table 1), and the restricted
+  VAR(1) and MA(1) of Table 2. Their (I + M₁B) is translated to (I − ΘB).
+- **Jenkins and Alavi (1981):** the univariate V(l) of Table VIII.
+- **Johansen and Juselius (1990):** the money demand relation.
+- **Tiao and Tsay (1989):** the root of the flour contrast.
+- **Martín Manjón and Treadway (1997):** μ = −0.89 % of R3.
+- **`--full`** adds the ranks by bootstrap: E1 and Martín Manjón and
+  Treadway give r̂ = 1, as the papers do.
+
+A published estimate counts as reproduced within a quarter of the paper's
+standard error. Where an example documents why a figure differs, the row says
+*differs* and does not fail; there are 13 such rows. Among them are the
+bivariate V(l) of Jenkins and Alavi and the rank of Johansen and Juselius,
+which the bootstrap does not confirm.
+
+Every number is also checked against the value atsw recorded
+(`data/recorded.json`, within 1e-4). The engines' goldens, port against C,
+stay in their repositories.
 
 Found on the way, a property and not a defect: with an MA part, drvarma's
 reported logL is AS 311 with its Ξ sequence truncated at XITOL = 1e-3. That
