@@ -17,7 +17,13 @@ and the difference. A row is one of:
             against the exact one): within a stated tolerance, and it says why;
   differs   the source differs and the example documents why: it passes, and
             says so;
+  holds     a claim of the source that is not a number (a feedback, a rank):
+            it holds or it does not;
   private   compared privately (TASTE): no script and no output published.
+
+Besides its source, every number is checked against the value atsw RECORDED
+(data/recorded.json, written by --record): within 1e-4 relative. A failure
+there means atsw has moved, not that a paper rounds otherwise.
 
 THE CONVENTION is Box and Jenkins' (theta(B) = 1 - theta_1 B - ...) and, for
 systems, Tiao and Box's (I - Theta B). statsmodels and R write the MA with a
@@ -69,10 +75,14 @@ class Row:
     ref_text: str = ""  # the reference as printed
     status: str = ""
     diff: float | None = None
+    holds: bool | None = None
 
     def judge(self):
         if self.kind == "private":
             self.status = "PRIVATE"
+            return
+        if self.kind == "holds":
+            self.status = "OK" if self.holds else "FAIL"
             return
         if self.value is None or self.ref is None:
             self.status = "FAIL"
@@ -86,6 +96,17 @@ class Row:
             self.status = "OK" if within else "FAIL"
 
 
+REC_TOL = 1e-4
+
+
+def _recorded() -> dict:
+    p = os.path.join(DATA, "recorded.json")
+    if not os.path.isfile(p):
+        return {}
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
+
+
 @dataclass
 class Validator:
     rows: list = field(default_factory=list)
@@ -93,26 +114,53 @@ class Validator:
     t0: float = field(default_factory=time.time)
     table: str = "oracles"
     case: str = ""
+    recorded: dict = field(default_factory=_recorded)
+
+    @staticmethod
+    def key(r) -> str:
+        return f"{r.case} | {r.quantity} | {r.source}"
+
+    def _regression(self, r):
+        """The value atsw recorded: a move beyond 1e-4 relative fails the row."""
+        old = self.recorded.get(self.key(r))
+        if old is None or r.value is None or r.status == "FAIL":
+            return
+        if abs(r.value - old) > REC_TOL * max(abs(old), 1e-2):
+            r.status = "FAIL"
+            r.note = (r.note + "; " if r.note else "") + f"atsw moved: recorded {old:.6g}"
 
     def start(self, table: str, case: str):
         self.table, self.case = table, case
         print(f"\n{case}", flush=True)
 
     def add(self, quantity, source, ref, value, kind="equal", tol=0.0, rel=False,
-            note="", ref_text=""):
+            note="", ref_text="", units=1):
+        """`units`, for a printed figure: how many half units of its last digit."""
         if kind == "printed":
             ref_text = ref_text or str(ref)
             ref = float(ref_text)
-            tol = printed_tol(ref_text)
+            tol = units * printed_tol(ref_text)
         r = Row(self.table, self.case, quantity, source,
                 None if ref is None else float(ref),
                 None if value is None else float(value), kind, tol, rel, note, ref_text)
         r.judge()
+        self._regression(r)
         self.rows.append(r)
         shown = r.ref_text or _fmt(r.ref)
         d = "" if r.diff is None else f"  Δ {r.diff:+.2e}"
         print(f"  [{r.status}] {quantity}: {source} {shown}, atsw {_fmt(r.value)}{d}"
-              + (f" — {note}" if note else ""), flush=True)
+              + (f" — {r.note}" if r.note else ""), flush=True)
+        return r
+
+    def claim(self, quantity, source, holds, detail="", value=None):
+        """A claim of the source that is not a number; `value` is recorded if given."""
+        r = Row(self.table, self.case, quantity, source, None,
+                None if value is None else float(value), "holds", note=detail)
+        r.holds = bool(holds)
+        r.judge()
+        self._regression(r)
+        self.rows.append(r)
+        print(f"  [{r.status}] {quantity}: {source} — {r.note}", flush=True)
         return r
 
     def private(self, quantity, source, note):
@@ -180,8 +228,10 @@ def markdown(v: Validator) -> str:
         "**Kinds.** *equal*: an oracle, within a numerical tolerance; *printed*: a "
         "published figure, within half a unit of its last printed digit; *close*: "
         "an oracle that estimates something else, within a stated tolerance; "
-        "*differs*: the source differs and the reason is documented; *private*: "
-        "compared privately, nothing published.",
+        "*differs*: the source differs and the reason is documented; *holds*: a "
+        "claim that is not a number; *private*: compared privately, nothing "
+        "published. Every number is also checked against the value atsw recorded, "
+        "within 1e-4 relative.",
     ]
     for table, title in (("oracles", "Accuracy against external oracles"),
                          ("replications", "Replication of published results")):
@@ -194,6 +244,7 @@ def markdown(v: Validator) -> str:
         for r in rows:
             ref = r.ref_text or _fmt(r.ref)
             d = "" if r.diff is None else f"{r.diff:+.1e}"
+            ref = "" if r.kind == "holds" else ref
             tol = ""
             if r.kind in ("equal", "printed", "close"):
                 tol = f" ≤ {r.tol:.0e}" + (" rel." if r.rel else "")
@@ -216,6 +267,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="only one of the two tables")
     ap.add_argument("--write", metavar="FILE", help="write VALIDATION.md (markdown) to FILE")
     ap.add_argument("--report", metavar="FILE", help="write every row as JSON to FILE")
+    ap.add_argument("--record", metavar="FILE",
+                    help="write atsw's values as the recorded ones (maintainers: "
+                         "data/recorded.json)")
     a = ap.parse_args(argv)
 
     try:
@@ -236,12 +290,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.only in (None, "oracles"):
         oracles.run(v, work)
     if a.only in (None, "replications"):
-        try:
-            from . import replications
-        except ImportError:
-            replications = None
-        if replications is not None:
-            replications.run(v, work, full=a.full)
+        from . import replications
+        replications.run(v, work, full=a.full)
 
     md = markdown(v)
     if a.write:
@@ -252,6 +302,12 @@ def main(argv: list[str] | None = None) -> int:
         with open(a.report, "w", encoding="utf-8") as f:
             json.dump({"versions": versions(), "rows": [asdict(r) for r in v.rows],
                        "errors": v.errors}, f, indent=1)
+    if a.record:
+        rec = dict(v.recorded)
+        rec.update({Validator.key(r): r.value for r in v.rows if r.value is not None})
+        with open(a.record, "w", encoding="utf-8") as f:
+            json.dump(dict(sorted(rec.items())), f, indent=1, ensure_ascii=False)
+        print(f"Recorded: {a.record}")
     for case, tb in v.errors:
         print(f"\n--- {case}\n{tb}")
     n = {s: sum(r.status == s for r in v.rows) for s in ("OK", "DIFFERS", "PRIVATE", "FAIL")}

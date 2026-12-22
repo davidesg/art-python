@@ -179,11 +179,41 @@ Los datos de los siete ejemplos viajan ya en la rueda de sima
 | flour_prices | raíz del contraste (Tiao y Tsay 0.88 frente a 0.87) | s | sí; el rango por bootstrap, con `--full` |
 | johansen_juselius | vector normalizado en LRM; exogeneidad débil | s | sí; el rango (B = 499), con `--full` |
 | lutkepohl_e1 | r̂ = 1, el único resultado del libro | ~47 min en Python puro | solo `--full` |
-| martin_manjon_treadway | entra (David, 22-dic). Está en `main` y en `sima-v0.2.6`; lo que faltaba era el checkout local, 108 commits por detrás. Qué cifras se reproducen: por leer en su TUTORIAL | por medir | sí |
+| martin_manjon_treadway | μ = −0.89 % de R3, a la cifra impresa; los pesos (.48, .63) *difieren* (tabla escaneada difícil de leer; el ejemplo usa 1985–2008); CI(1,1) con `--full` | 40 s | sí |
 
 Los bootstrap usan la semilla fija del C (987654321). Con `--full` pueden usar
 la caché que trae el ejemplo **solo** si coincide la plataforma del motor; si
 no, se recalcula y se dice.
+
+### 4.1 Cómo se compara una cifra publicada (al implementar, 22-dic)
+
+Una cifra publicada sale de un estimador, una muestra y unos términos
+deterministas que no siempre son los de atsw. El criterio depende de qué es
+esa cifra:
+
+| Qué es | Criterio | Ejemplo |
+|---|---|---|
+| Un estadístico calculado como el artículo | la cifra impresa: media unidad de su último dígito | M(l) de Tiao y Box, con su rutina |
+| Una estimación con su e.e. impreso | *close*: dentro de **un cuarto del e.e. del artículo** | Lütkepohl y Poskitt, Tabla 2 |
+| Una estimación sin e.e. impreso | *close*: dos unidades del último dígito | Tiao y Box, (5.7) |
+| Otro estimador u otros deterministas, documentado | *close*: dentro del e.e. de atsw, con la razón en la nota | Johansen y Juselius |
+| Una diferencia que explica el ejemplo | *differs*, con la razón | la V(l) bivariante de Jenkins y Alavi |
+| Una afirmación que no es un número | *holds* | la retroalimentación espuria de la Tabla 14 |
+
+Un convenio distinto se traduce antes de comparar y nunca es «difiere». Es el
+caso de Lütkepohl y Poskitt, que escriben (I + M₁B): se compara Θ = −M₁. La
+escala también se traduce: su log det más 27.63, y las varianzas de Tiao y Box
+por 10⁻⁴.
+
+**Regresión.** Además de su fuente, cada número se compara con el valor que
+atsw registró (`data/recorded.json`, escrito con `--record`), dentro de 1e-4
+relativo. Si falla, es que atsw se ha movido.
+
+No sustituye a los goldens de cada motor (`docs/HOMOLOGATION.md` y
+`tests/data/homologation.json` de drvarma-python, `test_homologation_c*` de
+drtran-python, `tests/data/golden/` de drvec-python). Esos fijan que el porte
+es el C. Este fija que las filas de la validación no se mueven. Las baterías de
+los goldens las corre `--tests` (§5).
 
 ## 5. `--tests`: las baterías de cada porte
 

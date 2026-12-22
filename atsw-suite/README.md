@@ -54,7 +54,9 @@ where that warning is a failure.
 
 ```bash
 pip install "atsw[validation]"        # statsmodels and scipy, the live oracles
-atsw-validate                         # under a minute
+atsw-validate                         # the two tables, about 7 minutes
+atsw-validate --only oracles          # the oracles alone, under a minute
+atsw-validate --full                  # also the rank tests by bootstrap
 atsw-validate --write VALIDATION.md   # the tables, as markdown
 ```
 
@@ -72,6 +74,13 @@ and the difference:
   VMA.
 - **TASTE**, for the transfer functions: compared privately; nothing is
   published.
+- **Published papers**, through sima's worked examples: Tiao and Box (1981),
+  Lütkepohl and Poskitt (1996), Jenkins and Alavi (1981), Johansen and
+  Juselius (1990), Tiao and Tsay (1989) and Martín Manjón and Treadway (1997).
+  Each figure is compared at the precision its paper prints, or within a
+  quarter of the paper's standard error where the paper's estimator is not
+  atsw's. Where an example documents why a figure differs, the row says so
+  and does not fail.
 
 **The MA sign.** The suite writes the MA operators as Box and Jenkins do,
 θ(B) = 1 − θ₁B − …, and for systems as Tiao and Box do, (I − ΘB). statsmodels
