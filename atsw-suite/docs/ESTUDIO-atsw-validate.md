@@ -38,9 +38,10 @@ plataforma, las versiones y la fecha.
    con tolerancia estrecha.
 
 Donde la fuente difiere y la documentación del ejemplo da la razón, la fila
-lo dice («difiere: razón») y no falla. Son los casos del signo del MA en
-Lütkepohl–Poskitt, de la V(l) bivariante de Jenkins–Alavi y de la M(l) de
-Tiao–Box para l ≥ 9. Un FAIL significa que **atsw se ha movido**, no que un
+lo dice («difiere: razón») y no falla. Son los casos de la V(l) bivariante de
+Jenkins–Alavi y de la M(l) de Tiao–Box para l ≥ 9. Un convenio distinto no es
+una discrepancia: las cifras de la fuente se traducen al convenio de Box y
+Jenkins y de Tiao y Box, y tienen que coincidir. Un FAIL significa que **atsw se ha movido**, no que un
 artículo redondee de otro modo. Enseñar las discrepancias explicadas es lo que
 hace creíble el resto (propuesta §3.4).
 
@@ -51,21 +52,36 @@ hace creíble el resto (propuesta §3.4).
 La referencia primaria es **Box y Jenkins, serie G**: el modelo
 (0,1,1)(0,1,1)₁₂ sobre log(pasajeros) y las estimaciones que imprime el libro.
 
-**Convenio de signo.** La suite escribe el MA como Box y Jenkins,
-θ(B) = 1 − θ₁B. statsmodels y R lo escriben con signo +. El desvío es de esas
-suites, no de la nuestra, y la tabla lo presenta así: «statsmodels y R
-publican −θ».
+**Convenio de signo.** La suite sigue el convenio de Box y Jenkins
+(θ(B) = 1 − θ₁B) y, en el multivariante, el de Tiao y Box (I − ΘB).
+statsmodels y R usan otro convenio, el de signo +. El desvío es de esas
+suites, no de la nuestra.
 
-Medido con fue, `refactor=1`, sin media:
+**Las cifras tienen que coincidir.** Una vez traducido su convenio, R y
+statsmodels han de dar los mismos números que atsw. La tabla presenta sus
+cifras ya traducidas y dice qué traducción se hizo. Una diferencia que no se
+explique por el convenio es un fallo.
+
+Medido con fue, `refactor=1`, sin media; cifras de los otros ya traducidas:
 
 | | fue | statsmodels (en vivo) | R `arima` (valores guardados) |
 |---|---|---|---|
-| θ | 0.401823 | 0.401593 (publica −θ) | 0.401827 (publica −θ) |
-| Θ | 0.556937 | 0.556909 (publica −Θ) | 0.556947 (publica −Θ) |
-| e.e. θ, Θ | 0.089645, 0.073104 | 0.089663, 0.073118 con `cov_type="approx"` | 0.089644, 0.073099 |
-| logL | 244.696487 | 244.696483 | 244.699531; sobre ∇∇₁₂ log y: **244.696487** |
+| θ | 0.401823 | 0.401821 | 0.401823 |
+| Θ | 0.556937 | 0.556939 | 0.556936 |
+| e.e. θ, Θ | 0.089645, 0.073104 | 0.089660, 0.073109 | 0.089644, 0.073099 |
+| logL | 244.696487 | 244.696487 | 244.696487 |
+| traducción | — | −θ; BFGS con `gtol=1e-10`; `cov_type="approx"` | −θ; sobre ∇∇₁₂ log y (difusión, abajo) |
 
-Hay dos hallazgos que el estudio deja escritos.
+Tolerancias de la fila: θ 1e-5, logL 1e-6, e.e. 1e-3 relativo. Las tres traducciones
+están comprobadas.
+
+Hay tres hallazgos que el estudio deja escritos.
+
+- **El optimizador de statsmodels.** Con sus valores por defecto para antes:
+  da θ 0.401593 y logL 244.696483, 2e-4 y 4e-6 lejos de fue. Con BFGS y
+  `gtol=1e-10` llega a fue hasta 2e-6. En el punto de fue, su logL es
+  244.6964867, frente a 244.6964869 de fue, una diferencia de 2e-7. Es una
+  cuestión de parada, no de verosimilitud.
 
 - **La logL de R.** `arima` con las diferencias dentro del modelo da 3e-3 más.
   No es fue: R trata las diferencias con un arranque difuso aproximado. Sobre la
@@ -74,8 +90,7 @@ Hay dos hallazgos que el estudio deja escritos.
 - **Los errores estándar de statsmodels.** El valor por defecto
   (`cov_type="opg"`) da 0.0730 y 0.0963, que no son comparables. La hessiana
   numérica (`"approx"`) es la de fue y coincide hasta 2e-4 relativo. El script
-  usa `"approx"` y lo dice. statsmodels para antes que fue: sus θ difieren
-  2e-4, pero su logL solo 4e-6.
+  usa `"approx"` y lo dice.
 
 **Pendiente.** Las cifras del libro de Box y Jenkins. No están en ningún repo
 de la suite (solo Θ̂ = 0.557 en BUG-0193, que es de fue) y no las escribo de
@@ -118,7 +133,7 @@ Los datos de los siete ejemplos viajan ya en la rueda de sima
 |---|---|---|---|
 | Box y Jenkins, serie G | el airline (§3.2.1) | s | sí |
 | tiao_box | M(l), Tabla 12, l = 1..8 a la cifra impresa; l ≥ 9 «difiere»; VAR(6) φ₁₁(1); la retroalimentación espuria de la Tabla 14 (LR 32.2); el AR(6) restringido (5.7); pesos de la Tabla 13 | s | sí |
-| lutkepohl_poskitt | Tabla 1 (índices de Kronecker); Tabla 2: log\|Σ̃\| (+27.63 de escala), VAR(1) y MA(1) restringidos con e.e. (MA: signo de Box y Jenkins) | s | sí |
+| lutkepohl_poskitt | Tabla 1 (índices de Kronecker); Tabla 2: log\|Σ̃\| (+27.63 de escala), VAR(1) y MA(1) restringidos con e.e. Los artículos que escriben (I + M₁B) usan otro convenio: sus cifras se traducen a (I − ΘB) y entonces deben coincidir; no es una fila «difiere» | s | sí |
 | jenkins_alavi | univariantes §4.2; Tabla IV; Tabla VIII univariante | s a 2 min | sí, salvo la Tabla VIII bivariante («difiere», razón escrita) |
 | flour_prices | raíz del contraste (Tiao y Tsay 0.88 frente a 0.87) | s | sí; el rango por bootstrap, con `--full` |
 | johansen_juselius | vector normalizado en LRM; exogeneidad débil | s | sí; el rango (B = 499), con `--full` |
