@@ -50,6 +50,39 @@ fails. A pure-Python wheel where a binary one was expected is a warning: the
 suite works, more slowly. The release preflight runs the same code with `--ci`,
 where that warning is a failure.
 
+## Validate the numbers
+
+```bash
+pip install "atsw[validation]"        # statsmodels and scipy, the live oracles
+atsw-validate                         # under a minute
+atsw-validate --write VALIDATION.md   # the tables, as markdown
+```
+
+`atsw-check` asks whether the installation works. `atsw-validate` asks whether
+the numbers are right. Each row prints a number of atsw, its source's number
+and the difference:
+
+- **Box and Jenkins' series G, the airline model.** The book's own
+  least-squares estimates (θ 0.40, Θ 0.61), and the exact likelihood it prints
+  (θ 0.4018, Θ 0.5569, logL 244.7).
+- **statsmodels**, run live: SARIMAX on the airline, and VARMAX's exact
+  likelihood at drvarma's parameter point on real and simulated VARMA models.
+- **R**, stored in the package, so you do not need R: `arima`'s exact
+  likelihood, Johansen's estimator (`urca`) on Lütkepohl's E1, and MTS's exact
+  VMA.
+- **TASTE**, for the transfer functions: compared privately; nothing is
+  published.
+
+**The MA sign.** The suite writes the MA operators as Box and Jenkins do,
+θ(B) = 1 − θ₁B − …, and for systems as Tiao and Box do, (I − ΘB). statsmodels
+and R write them with a positive sign, so their figures are translated (−θ)
+before comparing. The departure is theirs.
+
+Where an oracle estimates something else, the row is *close*, not *equal*, and
+says why. Johansen's estimator, for example, is conditional on the first
+observations, and drvec's is exact maximum likelihood. It exits with 1 if any
+row fails.
+
 ## The three assistants, and when to move between them
 
 They are **separate servers on purpose**. An MCP client sees every connected

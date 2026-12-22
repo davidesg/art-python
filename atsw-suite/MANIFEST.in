@@ -8,4 +8,6 @@ include docs/RUN_THE_EXAMPLES.md
 include src/atsw/examples/PROVENANCE.md
 recursive-include src/atsw/examples *.csv *.md
 recursive-include src/atsw/check/data *.csv *.pre
+recursive-include src/atsw/validate/data *.csv *.json
+recursive-include src/atsw/validate/r *.R
 include docs/COMPARISON_STATSMODELS.md

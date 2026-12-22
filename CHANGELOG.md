@@ -45,6 +45,32 @@ and a PATH without compilers and runs the walk with LF and with CRLF data. CI
 and the user run the same code. The servers' stderr goes to a log in the work
 folder, not to the terminal.
 
+**`atsw-validate`: the numbers against external oracles.** Install it with
+`pip install "atsw[validation]"`; it takes under a minute and can write
+`VALIDATION.md` (design: `atsw-suite/docs/ESTUDIO-atsw-validate.md`). This
+release has the oracles' table, with 40 rows:
+- **Box and Jenkins' series G:** both estimates the book prints are
+  reproduced to every printed digit. Their own least squares (an
+  approximation without the determinant) gives θ 0.40 and Θ 0.61; the exact
+  likelihood gives θ 0.4018 and Θ 0.5569.
+- **statsmodels SARIMAX**, live, agrees on θ to 2e-6. It needs a tight BFGS
+  (`gtol=1e-10`): its default stopping is 2e-4 short.
+- **R's `arima`** (stored) agrees on the logL to 3e-8, on the differenced
+  series. With the differences inside the model, R's diffuse start adds 3e-3.
+- **statsmodels VARMAX:** at drvarma's parameter point the exact logL agrees
+  to 1e-7, on WTI–CPI and on simulated VAR and VARMA models with k = 2 and 3.
+- **A diagonal VARMA** equals the sum of its univariate fue models.
+- **Lütkepohl's E1 VEC** is close to Johansen (statsmodels and R `urca`): β
+  within 1e-2. Johansen is conditional, drvec exact.
+- **R's MTS::VMAe**, the only exact multivariate estimator in R, stops short:
+  its point is 7e-4 lower in exact logL.
+- **TASTE:** compared privately.
+
+Found on the way, a property and not a defect: with an MA part, drvarma's
+reported logL is AS 311 with its Ξ sequence truncated at XITOL = 1e-3. That
+is Mauricio's default and the C's, and it is up to 7e-6 off the exact value.
+Evaluated with XITOL = 1e-10 it agrees with VARMAX to 1e-7.
+
 ## atsw 2.2.1 — 2026-12-19
 
 **The suite works on Windows with an MCP client.** On Windows, mtram and sima
