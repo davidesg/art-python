@@ -119,6 +119,20 @@ anota `COMPARISON_STATSMODELS.md` (−926.35 frente a −929.73) es de óptimos
 distintos, no de la verosimilitud. Su texto se corrige cuando se haga el
 script.
 
+**Qué es exacto en cada oráculo** (comprobado el 22-dic):
+
+| Oráculo | Univariante | Multivariante |
+|---|---|---|
+| statsmodels | exacto: SARIMAX, Kalman con arranque estacionario | exacto: VARMAX, igual a drvarma en 1.2e-7 en el mismo punto |
+| R | `arima(method="ML")` exacto (Kalman); el defecto `"CSS-ML"` acaba en él; `"CSS"` es condicionado y da otro modelo (airline: θ 0.377, logL 245.067) | condicionado: `vars::VAR` es MCO, `urca::ca.jo` es Johansen; R base no tiene VARMA exacto; `MTS` sin comprobar (no instalado) |
+
+Consecuencias:
+- R entra como oráculo de **igualdad** solo en el univariante, con
+  `method="ML"` sobre la serie ya diferenciada.
+- En el multivariante, R y la VECM de statsmodels son oráculos de
+  **cercanía**: la diferencia con la MV exacta se espera, y la fila lo dice.
+- El VARMA exacto se compara con VARMAX.
+
 **Los valores de R** se guardan en `atsw/validate/data/r_reference.json`, con
 el script R que los produce (`validate/r/*.R`) para regenerarlos. El usuario no
 necesita R. Paquetes R presentes aquí: `vars` y `urca`. `MTS` no está.
