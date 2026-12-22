@@ -92,7 +92,11 @@ Hay tres hallazgos que el estudio deja escritos.
   numérica (`"approx"`) es la de fue y coincide hasta 2e-4 relativo. El script
   usa `"approx"` y lo dice.
 
-**Pendiente.** Las cifras del libro de Box y Jenkins. No están en ningún repo
+**La fuente: Box y Jenkins (1970), primera edición, serie G** (lo dice David;
+el airline está en el libro desde la primera edición). Las cifras se citan de
+esa edición.
+
+**Pendiente.** Las cifras impresas. No están en ningún repo
 de la suite (solo Θ̂ = 0.557 en BUG-0193, que es de fue) y no las escribo de
 memoria. Hace falta la edición y la tabla que hay que citar. Según esa edición
 cambia la tolerancia:
@@ -124,7 +128,7 @@ script.
 | Oráculo | Univariante | Multivariante |
 |---|---|---|
 | statsmodels | exacto: SARIMAX, Kalman con arranque estacionario | exacto: VARMAX, igual a drvarma en 1.2e-7 en el mismo punto |
-| R | `arima(method="ML")` exacto (Kalman); el defecto `"CSS-ML"` acaba en él; `"CSS"` es condicionado y da otro modelo (airline: θ 0.377, logL 245.067) | condicionado: `vars::VAR` es MCO, `urca::ca.jo` es Johansen; R base no tiene VARMA exacto; `MTS` sin comprobar (no instalado) |
+| R | `arima(method="ML")` exacto (Kalman); el defecto `"CSS-ML"` acaba en él; `"CSS"` es condicionado y da otro modelo (airline: θ 0.377, logL 245.067) | condicionado: `vars::VAR` es MCO, `urca::ca.jo` es Johansen; R base no tiene VARMA exacto; `MTS` (Tsay) estima `VARMA` y `VMA` por verosimilitud condicionada, y solo `VMAe` es exacta, para VMA puros |
 
 Consecuencias:
 - R entra como oráculo de **igualdad** solo en el univariante, con
@@ -132,6 +136,13 @@ Consecuencias:
 - En el multivariante, R y la VECM de statsmodels son oráculos de
   **cercanía**: la diferencia con la MV exacta se espera, y la fila lo dice.
 - El VARMA exacto se compara con VARMAX.
+- **MTS `VMAe`, medido.** Sobre WTI–IPC, en un VMA(1), MTS usa el convenio de
+  Tiao y Box, así que su Θ lleva el mismo signo que drvarma. Sus cifras se
+  acercan (1e-3 a 5e-3 en Θ, μ igual en 1e-4), pero su punto se queda corto.
+  La logL exacta de VARMAX, que es independiente, da −1306.097459 en el punto
+  de MTS y −1306.097194 en el de drvarma: 2.6e-4 menos para MTS. En el punto de
+  drvarma, VARMAX y drvarma coinciden. MTS no devuelve la logL. Entra como
+  oráculo de cercanía, con esta medida en la fila.
 
 **Los valores de R** se guardan en `atsw/validate/data/r_reference.json`, con
 el script R que los produce (`validate/r/*.R`) para regenerarlos. El usuario no
@@ -152,7 +163,7 @@ Los datos de los siete ejemplos viajan ya en la rueda de sima
 | flour_prices | raíz del contraste (Tiao y Tsay 0.88 frente a 0.87) | s | sí; el rango por bootstrap, con `--full` |
 | johansen_juselius | vector normalizado en LRM; exogeneidad débil | s | sí; el rango (B = 499), con `--full` |
 | lutkepohl_e1 | r̂ = 1, el único resultado del libro | ~47 min en Python puro | solo `--full` |
-| martin_manjon_treadway | **por decidir**: está en la rueda 0.2.6 pero no en `main` de sima-python | — | — |
+| martin_manjon_treadway | entra (David, 22-dic). Está en `main` y en `sima-v0.2.6`; lo que faltaba era el checkout local, 108 commits por detrás. Qué cifras se reproducen: por leer en su TUTORIAL | por medir | sí |
 
 Los bootstrap usan la semilla fija del C (987654321). Con `--full` pueden usar
 la caché que trae el ejemplo **solo** si coincide la plataforma del motor; si
@@ -196,6 +207,12 @@ drvec vive en atsw-gui: su tag es `drvec-v*`. `--tests` clona solo
   publicar. PUBLISHING.md gana ese paso.
 
 ## 8. Preguntas para David
+
+Respuestas de David (22-dic): 1, la primera edición; 2, sí; 3, sí; 4, sí.
+Queda abierta una sola cosa: **las cifras de la serie G que imprime la primera
+edición**. No hay copia del libro en la máquina.
+
+Preguntas originales:
 
 1. **Box y Jenkins.** ¿Qué edición y qué tabla de la serie G cito, y son
    estimaciones de MV exacta o de mínimos cuadrados con retropredicción?
