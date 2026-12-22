@@ -7,4 +7,5 @@ include docs/index.md
 include docs/RUN_THE_EXAMPLES.md
 include src/atsw/examples/PROVENANCE.md
 recursive-include src/atsw/examples *.csv *.md
+recursive-include src/atsw/check/data *.csv *.pre
 include docs/COMPARISON_STATSMODELS.md

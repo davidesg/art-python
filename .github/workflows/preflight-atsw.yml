@@ -9,10 +9,11 @@
 # Windows AMD64; una rueda abi3 cp310 por plataforma, desde atsw 2.2.0), la de drvec igual (una por plataforma, py3-none:
 # su C es un ejecutable, no una extensión; sin musllinux, donde va su rueda
 # pura), y las puras. Después, en cada sistema y Python, instala atsw en limpio
-# forzando las ruedas de fue, drvarma y drvec, y corre
-# atsw-suite/preflight/pruebas.py: procedencia y versiones, motores C cargados,
-# los tres asistentes, y el funcionamiento (art, mtram, sima por las dos rutas
-# y el VEC).
+# forzando las ruedas de fue, drvarma y drvec, y corre `atsw-check --ci
+# --no-use` (el paquete atsw, `atsw.check`, desde atsw 2.2.2; antes
+# preflight/pruebas.py): procedencia y versiones, motores C cargados, los
+# cuatro asistentes, y los resultados de referencia (art, mtram, sima por las
+# dos rutas y el VEC, janus). Es el mismo código que corre un usuario.
 #
 # aarch64 se construye en runner ARM nativo (la publicación usa QEMU): mismas
 # ruedas, minutos en vez de horas.
@@ -22,7 +23,8 @@
 # versiones esperadas son las últimas de PyPI, en las ruedas que `pip download`
 # elige para esa plataforma.
 #
-# Con origen = pypi, también la prueba de uso (uso.py, jobs uso y uso-musl).
+# Con origen = pypi, también la prueba de uso (`atsw-check --ci --only-use`,
+# antes uso.py; jobs uso y uso-musl).
 #
 # Con origen = pypi y suites marcado, además, en macOS (arm64 e Intel) y
 # Windows: las siete suites completas (fue, pyfug, drvarma, drvec, drtran,
@@ -209,6 +211,12 @@ jobs:
           else
             V=$(ls wh/atsw-*.whl | sed -E 's/.*atsw-([^-]+)-.*/\1/')
             $PY -m pip install --find-links wh --only-binary fue,drvarma,drvec "atsw==$V"
+            # lo construido, y no lo de PyPI: con la misma versión que una ya
+            # publicada (art-tseries con arreglos sin publicar, atsw antes de
+            # versionar) pip puede quedarse con la de PyPI. Se reinstalan los
+            # paquetes de la suite desde wh sin índice
+            $PY -m pip install --no-index --find-links wh --no-deps --force-reinstall \
+              --only-binary fue,drvarma,drvec atsw fue pyfug drvarma drvec art-tseries drtran sima-tseries janus-tseries
           fi
           $PY -m pip check
           $PY -m pip list | grep -i -E '^(fue|pyfug|drvarma|drvec|art-tseries|drtran|sima-tseries|janus-tseries|atsw) '
@@ -216,7 +224,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Windows ]; then PY=venv/Scripts/python; else PY=venv/bin/python; fi
-          $PY atsw-suite/preflight/pruebas.py atsw-suite/preflight/data wh
+          $PY -m atsw.check --ci --no-use --wheels wh
 
   musl:
     name: Prueba — Alpine (musllinux) ${{ matrix.os }} · Python ${{ matrix.python }}
@@ -257,9 +265,12 @@ jobs:
               else
                 V=$(ls wh/atsw-*.whl | sed -E "s/.*atsw-([^-]+)-.*/\1/")
                 /venv/bin/pip install --find-links wh --only-binary fue,drvarma,drvec "atsw==$V"
+                # lo construido, y no lo de PyPI (ver el job Prueba)
+                /venv/bin/pip install --no-index --find-links wh --no-deps --force-reinstall \
+                  --only-binary fue,drvarma atsw fue pyfug drvarma drvec art-tseries drtran sima-tseries janus-tseries
               fi
               /venv/bin/pip check
-              /venv/bin/python atsw-suite/preflight/pruebas.py atsw-suite/preflight/data wh'
+              /venv/bin/python -m atsw.check --ci --no-use --wheels wh'
 
   # La prueba de uso, después de publicar (docs/ESTUDIO-prueba-de-uso.md):
   # cada componente por su entrada pública, los asistentes por el protocolo
@@ -293,7 +304,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Windows ]; then PY=venv/Scripts/python; else PY=venv/bin/python; fi
-          $PY atsw-suite/preflight/uso.py atsw-suite/preflight/data
+          $PY -m atsw.check --ci --only-use
 
   uso-musl:
     name: Uso — Alpine (musllinux) ${{ matrix.os }} · Python ${{ matrix.python }}
@@ -321,7 +332,7 @@ jobs:
               /venv/bin/pip install -q --upgrade pip
               /venv/bin/pip install --no-cache-dir --only-binary fue,drvarma,drvec "atsw${ATSW_V:+==$ATSW_V}"
               /venv/bin/pip check
-              /venv/bin/python atsw-suite/preflight/uso.py atsw-suite/preflight/data'
+              /venv/bin/python -m atsw.check --ci --only-use'
 
   suites:
     # una suite por job: en el Mac Intel con motores en Python (antes de

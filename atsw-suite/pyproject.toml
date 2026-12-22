@@ -266,10 +266,11 @@ dependencies = [
     "janus-tseries[mcp]>=0.2.1",  # forecasting and tracking + MCP server (janus)
 ]
 
-# One console script, and deliberately nothing else. The umbrella INSTALLS; it
-# does not speak. `atsw-mcp` registers the three assistants with Claude Code in
-# one step — MCP has no mechanism for one server to register another, so this is
-# a setup command, not a fourth server.
+# Two console scripts, and deliberately nothing else. The umbrella INSTALLS; it
+# does not speak. `atsw-mcp` registers the assistants with Claude Code in one
+# step — MCP has no mechanism for one server to register another, so this is a
+# setup command, not a fifth server. `atsw-check` (since atsw 2.2.2) tests the
+# installed suite as a user would: the release preflight runs the same code.
 [project.urls]
 # atsw no declaraba NINGUNA: su página de PyPI renderizaba el README y no
 # llevaba a ningun sitio. El paquete vive en el monorepo de art-python.
@@ -281,10 +282,11 @@ Changelog = "https://github.com/davidesg/art-python/blob/master/CHANGELOG.md"
 
 [project.scripts]
 atsw-mcp = "atsw.mcp_install:main"
+atsw-check = "atsw.check:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
-packages = ["atsw"]
+packages = ["atsw", "atsw.check"]
 # Los datos de los ejemplos viajan DENTRO del wheel: si sólo fueran en el
 # sdist, quien instalase normalmente no podría correr los ejemplos.
-package-data = { "atsw" = ["examples/*"] }
+package-data = { "atsw" = ["examples/*"], "atsw.check" = ["data/*"] }
