@@ -97,23 +97,29 @@ primera edición (1970), según David. Las cifras se han leído en la **quinta
 edición**: Box, Jenkins, Reinsel y Ljung (2015), §9.2, págs. 322–323. Es la
 que hay en local; la primera no se ha podido comprobar.
 
-El libro imprime **dos** estimaciones, y la fila reproduce las dos:
+**Lo que aporta Box y Jenkins es el convenio del signo.** El modelo es
+∇∇₁₂ z_t = (1 − θB)(1 − ΘB¹²) a_t, con el MA de signo negativo. Es el
+convenio de la suite. El libro lo contrasta él mismo con R en la pág. 323:
+«R define los operadores de media móvil con signo positivo, al contrario que
+los signos negativos de este texto». La fila de Box y Jenkins es, ante todo,
+la referencia del convenio. Las cifras de R y statsmodels se traducen a él.
 
-| | θ | Θ | σ² | logL | fue | criterio |
-|---|---|---|---|---|---|---|
-| Mínimos cuadrados (el texto, pág. 322) | 0.40 ± 0.08 | 0.61 ± 0.07 | 1.34 × 10⁻³ | — | por calcular | precisión impresa, minimizando la suma de cuadrados incondicional S(θ, Θ) |
-| Verosimilitud exacta (salida de R impresa, pág. 323) | 0.4018 (0.0896) | 0.5569 (0.0731) | 0.001348 | 244.7 | 0.401823 (0.089645), 0.556937 (0.073104), 0.0013481, 244.6965 | **coincide en todas las cifras impresas** |
+**Las estimaciones.** Box y Jenkins no usaban la máxima verosimilitud exacta,
+sino una aproximación: los mínimos cuadrados incondicionados con
+retropredicción, sin el determinante (§7.1.6, «Comment on the
+Approximation»). El libro admite que incluir el determinante «puede ser
+beneficioso si las raíces del MA están cerca del círculo unidad». La fila
+reproduce las dos estimaciones; las dos están medidas:
 
-El propio libro explica, en la pág. 323, por qué el Θ de mínimos cuadrados
-(0.61) no es el de la verosimilitud exacta (0.56): la verosimilitud completa
-incluye el determinante. En la misma página da la razón del convenio: «R
-define los operadores de media móvil con signo positivo, al contrario que los
-signos negativos de este texto».
+| | θ | Θ | σ² | atsw |
+|---|---|---|---|---|
+| Box y Jenkins: mínimos cuadrados (pág. 322) | 0.40 ± 0.08 | 0.61 ± 0.07 | 1.34 × 10⁻³ | 0.3959, 0.6135, 1.3423 × 10⁻³: la suma de cuadrados incondicional, sin el determinante |
+| Verosimilitud exacta (salida de R que añade la 5ª ed., pág. 323) | 0.4018 (0.0896) | 0.5569 (0.0731) | 0.001348 | fue: 0.401823 (0.089645), 0.556937 (0.073104), 0.0013481; logL 244.6965 (R: 244.7) |
 
-Así que la fila de mínimos cuadrados no es un «difiere». Mide otro estimador,
-y para reproducirla atsw tiene que minimizar S(θ, Θ) sin el determinante. Si
-fue no lo ofrece, el script lo calcula con las innovaciones de fue y lo dice.
-Queda por medir.
+Las dos coinciden en todas las cifras impresas. Solo las separa el
+determinante: Θ 0.61 frente a 0.56. El script calcula la de mínimos cuadrados
+con la forma cuadrática exacta (Σ vₜ²/Fₜ de las innovaciones), sin el término
+Σ log Fₜ, y lo dice.
 
 Datos: `tests/fixtures/bug_0192/airline_serie_G.csv` ya está en art-python; se
 copia a `atsw/validate/data/`.
