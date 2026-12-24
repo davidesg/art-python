@@ -19,7 +19,30 @@ written by `fuf-py X` on that file.
 Both found by the use test of the suite (docs/ESTUDIO-prueba-de-uso.md §3,
 findings 1 and 3).
 
-## atsw — unreleased
+## atsw 2.2.2 — 2026-12-24
+
+**The exact likelihood by default in the multivariate engines.** Since
+drvarma_v.01 the line that sets AS 311's XITOL was inverted: the default
+option truncated the Ξ sequence at 1e-3, and the exact one had to be asked
+for. The design, fue and the univariate engines use the exact one by default;
+now drvarma and drvec do too:
+- drvarma 0.5.0 (the C 5.0) and drvec 0.2.0 (the C 0.14), with the pins
+  raised: `drvarma>=0.5.0`, `drvec>=0.2.0`;
+- sima-tseries 0.2.7 (`sima-tseries[raw]>=0.2.7`), whose example caches are
+  rebuilt with these engines. Not one figure of them moves.
+
+What changes: in a model with an MA part the reported logL is now the exact
+one. At the same parameter point the truncated value was up to 7e-6 off. An
+optimum on the MA wall can move, and these points depend on the platform:
+- Lütkepohl and Poskitt's unrestricted (1, 1, 1): logL −658.93 and log|Σ̃|
+  4.736, with the three own MAs outside the unit circle. The approximate
+  likelihood gave −660.00 and 4.760.
+- The VARMA(1,1) of WTI and CPI in atsw-validate: an optimum on the wall,
+  with Φ close to Θ.
+
+**The figures published before this version** for a VARMA or VEC with an MA
+part are those of the approximate likelihood.
+
 
 **`atsw-check`: test the installed suite with one command.** A user runs
 `atsw-check` (about 5 minutes) or `atsw-check --quick` (15 s), and the suite
@@ -50,7 +73,7 @@ folder, not to the terminal.
 `VALIDATION.md` (design: `atsw-suite/docs/ESTUDIO-atsw-validate.md`). Two
 tables, about 7 minutes:
 
-**The oracles** (40 rows, `--only oracles`, under a minute):
+**The oracles** (38 rows, `--only oracles`, under a minute):
 - **Box and Jenkins' series G:** both estimates the book prints are
   reproduced to every printed digit. Their own least squares (an
   approximation without the determinant) gives θ 0.40 and Θ 0.61; the exact
@@ -90,10 +113,10 @@ Every number is also checked against the value atsw recorded
 (`data/recorded.json`, within 1e-4). The engines' goldens, port against C,
 stay in their repositories.
 
-Found on the way, a property and not a defect: with an MA part, drvarma's
-reported logL is AS 311 with its Ξ sequence truncated at XITOL = 1e-3. That
-is Mauricio's default and the C's, and it is up to 7e-6 off the exact value.
-Evaluated with XITOL = 1e-10 it agrees with VARMAX to 1e-7.
+Found on the way: with an MA part, drvarma's reported logL was AS 311 with
+its Ξ sequence truncated at XITOL = 1e-3, up to 7e-6 off the exact value.
+That was an inverted line, not Mauricio's default. It is fixed in this
+version (above): the reported logL agrees with VARMAX to 1e-7.
 
 ## atsw 2.2.1 — 2026-12-19
 

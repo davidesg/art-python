@@ -168,26 +168,16 @@ def _same_point(model):
 
 
 def _same_point_rows(v, label, m):
-    """The same point, and what AS 311's truncation costs.
+    """The same point: drvarma's reported logL against VARMAX's.
 
-    drvarma reports the logL of AS 311 with XITOL = 1e-3 (Mauricio 1997; the C's
-    value too): the Xi sequence of a model with an MA part is truncated there.
-    Evaluated with XITOL = 1e-10 it is the exact likelihood VARMAX computes.
+    drvarma reports the exact likelihood of AS 311 (Mauricio 1997): since
+    drvarma 0.5.0 its default XITOL is negative, the exact Xi sequence, as in
+    the C since drvarma 5.0. Up to 0.4.0 it was +1e-3, which truncated the
+    sequence of a model with an MA part, up to 7e-6 off the exact value.
     """
-    from drvarma import elfvarma_py as E
     ref = _same_point(m)
-    if not m.q:
-        v.add(f"logL, {label}", "statsmodels VARMAX", ref, m.loglik, tol=1e-6,
-              note="the same parameter point: μ → c = (I − ΣΦ)μ")
-        return
-    fine = E.elf_varma(np.asarray(m._w, float), np.ravel(m.mu), np.asarray(m.phi, float),
-                       np.asarray(m.theta, float), np.asarray(m.sigma, float),
-                       xitol=1e-10)[0]
-    v.add(f"logL, {label}, AS 311 with XITOL 1e-10", "statsmodels VARMAX", ref, fine,
-          tol=1e-6, note="the same parameter point: μ → c = (I − ΣΦ)μ, −Θ")
-    v.add(f"logL, {label}, as reported (XITOL 1e-3)", "statsmodels VARMAX", ref, m.loglik,
-          "close", tol=1e-5, note="AS 311 truncates its Ξ sequence at XITOL = 1e-3, "
-                                  "the engine's default and the C's")
+    note = "the same parameter point: μ → c = (I − ΣΦ)μ" + (", −Θ" if m.q else "")
+    v.add(f"logL, {label}", "statsmodels VARMAX", ref, m.loglik, tol=1e-6, note=note)
 
 
 def varma_real(v):

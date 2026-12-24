@@ -185,8 +185,8 @@ def lutkepohl_poskitt(v, work):
     shift = f"their log det + {LP_SHIFT} (sima works on 100 × the differences)"
     _call(M.estimate, N, indices="1, 1, 1")
     v.add("unrestricted (1, 1, 1): log|Σ̃|", t2, 4.725, np.log(np.linalg.det(_sigma(N))),
-          "close", tol=0.05, note=shift + "; an overfitted optimum: two own MAs outside "
-                                        "the unit circle")
+          "close", tol=0.05, note=shift + "; an overfitted optimum: the three own MAs "
+                                        "outside the unit circle, on the wall")
 
     var = _params(_call(M.estimate, N, 1, 0, zeros=LP_VAR_ZEROS))
     names_var = ("phi_Buffalo[B^1]", "AR1[Buffalo<-Minneapolis]",
