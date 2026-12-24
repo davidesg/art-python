@@ -63,6 +63,10 @@ def run(k, wheels: str | None = None):
             k.components[dist]["wheel"] = "pure Python (by design)"
     for spec in requires("atsw") or []:
         r = Requirement(spec)
+        # An extra's requirement (`extra == "validation"`) is not the suite's:
+        # it is checked only if that extra is what the user installed.
+        if r.marker and not r.marker.evaluate({"extra": ""}):
+            continue
         try:
             k.check(f"atsw requires {r}", r.specifier.contains(version(r.name), prereleases=True),
                     f"installed {version(r.name)}")
